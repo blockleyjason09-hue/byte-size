@@ -118,21 +118,37 @@
     return state.sel.length + ' topics: ' + names(state.sel).join(', ');
   }
   function groupsOf(c) { return c.groups || [['Topics', c.topics]]; }
+  var tpFilter = '';
+  function applyFilter() {
+    var words = tpFilter.toLowerCase().split(/\s+/).filter(Boolean), shown = 0;
+    $tpanel.querySelectorAll('.tp-group').forEach(function (fs) {
+      var gname = fs.querySelector('legend').textContent.toLowerCase(), n = 0;
+      fs.querySelectorAll('.tp-item:not(.tp-g)').forEach(function (it) {
+        var text = (it.textContent + ' ' + gname).toLowerCase();
+        var ok = words.every(function (w) { return text.indexOf(w) > -1; });
+        it.hidden = !ok; if (ok) n++;
+      });
+      fs.hidden = !n; shown += n;
+    });
+    var none = $tpanel.querySelector('.tp-none'); if (none) none.hidden = shown > 0;
+  }
   function fillPanel() {
     var c = course(state.course), on = function (t) { return state.sel.indexOf(t) > -1; };
     function box(t) { return '<label class="tp-item"><input type="checkbox" value="' + t + '"' + (on(t) ? ' checked' : '') + '> <span>' + esc(BS.topics[t].name) + '</span></label>'; }
     var gl = groupsOf(c);
     $tpanel.innerHTML =
       '<div class="tp-top"><b>Choose one or more topics</b><span class="tp-count">' + (state.sel.length ? state.sel.length + ' chosen' : 'None chosen, so all topics are used') + '</span></div>' +
+      (c.topics.length > 8 ? '<div class="tp-search"><input type="search" id="bs-tfind" placeholder="Search topics, e.g. vectors" aria-label="Search topics" autocomplete="off" value="' + esc(tpFilter) + '"></div>' : '') +
       '<div class="tp-groups">' + gl.map(function (gp, gi) {
         var all = gp[1].every(on);
         return '<fieldset class="tp-group"><legend><label class="tp-item tp-g"><input type="checkbox" data-group="' + gi + '"' + (all ? ' checked' : '') + '> <span>' + esc(gp[0]) + '</span></label></legend>' + gp[1].map(box).join('') + '</fieldset>';
-      }).join('') + '</div>' +
+      }).join('') + '<p class="tp-none note" hidden>No topics match. Try a shorter word.</p></div>' +
       '<div class="tp-foot"><button type="button" class="tp-clear" data-tp="clear">Clear: use all topics</button><button type="button" class="btn" data-tp="done">Done</button></div>';
     $tpanel.querySelectorAll('input[data-group]').forEach(function (g) {
       var list = gl[+g.dataset.group][1];
       g.indeterminate = !g.checked && list.some(on);
     });
+    applyFilter();
   }
   function fillTopics() {
     var c = course(state.course);
@@ -181,7 +197,11 @@
 
   $course.addEventListener('change', function () { state.course = $course.value; state.diff = null; fillTopics(); save(); build(); });
   var selAtOpen = null;
-  function openPanel() { selAtOpen = state.sel.join(','); fillPanel(); $tpanel.hidden = false; $topic.setAttribute('aria-expanded', 'true'); }
+  function openPanel() {
+    selAtOpen = state.sel.join(','); tpFilter = ''; fillPanel(); $tpanel.hidden = false; $topic.setAttribute('aria-expanded', 'true');
+    var f = document.getElementById('bs-tfind'); if (f && window.matchMedia && matchMedia('(pointer: fine)').matches) f.focus();
+  }
+  $tpanel.addEventListener('input', function (e) { if (e.target.id === 'bs-tfind') { tpFilter = e.target.value; applyFilter(); } });
   function closePanel() {
     if ($tpanel.hidden) return;
     $tpanel.hidden = true; $topic.setAttribute('aria-expanded', 'false');
@@ -189,6 +209,7 @@
   }
   $topic.addEventListener('click', function () { if ($tpanel.hidden) openPanel(); else closePanel(); });
   $tpanel.addEventListener('change', function (e) {
+    if (e.target.id === 'bs-tfind') return;
     var inp = e.target, c = course(state.course), gl = groupsOf(c), sel = state.sel.slice();
     if (inp.dataset.group !== undefined) {
       var list = gl[+inp.dataset.group][1];
