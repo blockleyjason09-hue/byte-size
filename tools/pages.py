@@ -88,6 +88,7 @@ RES = [
         ("teacher-tools.html#timer", "◴", "Lesson timer", "A big countdown for starters and tasks, with a sound at the end."),
         ("teacher-tools.html#names", "?", "Name picker", "Pick pupils at random, with no repeats until everyone has had a turn."),
         ("teacher-tools.html#groups", "⁂", "Group maker", "Split a class into random groups by size or number of groups."),
+        ("seatingplan/", "▦", "Seating plans", "Set out your classroom, add your class list and print a seating plan. Names stay on your computer."),
         ("maths.html", "≡", "Do Now, exit tickets and worksheets", "Made for your course and topic, at three levels of difficulty."),
     ]),
 ]
@@ -141,8 +142,9 @@ page("fluency.html", "Fluency sprint", "Sixty seconds of quick-fire, calculator-
      scripts=("fluency.js",))
 
 # ---------- Teacher tools ----------
-page("teacher-tools.html", "Teacher tools", "An exam timer with extra time, a lesson countdown, a random name picker and a group maker.",
-     hero("Teacher tools", "Timers, a name picker and a group maker, ready to put on the board.") +
+page("teacher-tools.html", "Teacher tools", "An exam timer with extra time, a lesson countdown, a random name picker, a group maker and a seating plan designer.",
+     hero("Teacher tools", "Timers, a name picker, a group maker and seating plans, ready for the classroom.") +
+     '    <section>\n      ' + res_list([("seatingplan/", "▦", "Seating plans", "Set out your classroom, add your class list and print a seating plan. Names stay on your computer.")]) + '\n    </section>\n' +
      '    <section>\n      <div id="teacher-tools"><p class="note">Loading&hellip;</p></div>\n    </section>',
      scripts=("teacher-tools.js",))
 
