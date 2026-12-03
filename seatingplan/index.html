@@ -94,6 +94,9 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .seg button.on{background:var(--pen);color:#fff}
 .tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 16px;border-bottom:1px solid var(--line);background:var(--paper);min-height:46px}
 .tools .gap{width:10px}
+.zoom{display:inline-flex;align-items:center;gap:4px;margin-left:8px}
+.zoom .btn{min-width:32px;font-weight:700}
+.zl{font-size:13px;color:var(--muted);min-width:40px;text-align:center}
 .tools .sizein{width:62px;border:1px solid var(--line);border-radius:5px;padding:4px 6px;background:var(--sheet)}
 .tools .msg{font-size:13px;color:var(--muted)}
 .tools .warn{font-size:13px;color:var(--amber)}
@@ -618,7 +621,7 @@ function renderTools(){
   gap();
   if (view.mode === 'layout') {
     var lm = document.createElement('span'); lm.className = 'msg';
-    lm.textContent = 'Drag furniture in from the right. Drag anything in the room to move it.';
+    lm.textContent = 'Drag furniture in from the right, then drag to move.';
     t.appendChild(lm);
     var sp2 = document.createElement('span'); sp2.style.flex = '1'; t.appendChild(sp2);
     var r = room();
@@ -641,20 +644,41 @@ function renderTools(){
     }
   } else {
     var m = document.createElement('span'); m.className = 'msg';
-    m.textContent = 'Drag a name onto a desk, or click a desk and type. Drag a seated pupil onto another desk to swap them.';
+    m.textContent = 'Drag names onto desks, or click a desk and type.';
     t.appendChild(m);
   }
+  if (view.mode === 'pupils') { var sp3 = document.createElement('span'); sp3.style.flex = '1'; t.appendChild(sp3); }
+  var zw = document.createElement('span'); zw.className = 'zoom';
+  var zo = tb('−', function(){ setZoom(zoom - 0.25); }, 'Zoom out'); zo.disabled = zoom <= 0.5;
+  var zl = document.createElement('span'); zl.className = 'zl'; zl.textContent = Math.round(zoom * 100) + '%';
+  var zi = tb('+', function(){ setZoom(zoom + 0.25); }, 'Zoom in'); zi.disabled = zoom >= 3;
+  var zf = tb('Fit', function(){ setZoom(1); }, 'Fit the room to the screen'); zf.disabled = zoom === 1;
+  [zo, zl, zi, zf].forEach(function(x){ zw.appendChild(x); }); t.appendChild(zw);
 }
 
-function computeScale(r){
-  var w = $('#wrap').clientWidth - 46;
-  return Math.max(0.4, Math.min(1.5, w / r.w));
+var ox = 0, oy = 0, zoom = 1;
+/* The part of the room to show: just around the furniture when seating pupils, the whole room when setting out. */
+function contentBox(r, pad){
+  if (!r.items.length) return {x: 0, y: 0, w: r.w, h: r.h};
+  var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  r.items.forEach(function(i){ x0 = Math.min(x0, i.x); y0 = Math.min(y0, i.y); x1 = Math.max(x1, i.x + i.w); y1 = Math.max(y1, i.y + i.h); });
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(r.w, x1 + pad); y1 = Math.min(r.h, y1 + pad);
+  return {x: x0, y: y0, w: Math.max(200, x1 - x0), h: Math.max(150, y1 - y0)};
 }
+function viewBox(r){ return view.mode === 'pupils' ? contentBox(r, 30) : {x: 0, y: 0, w: r.w, h: r.h}; }
+function computeScale(vb){
+  var wr = $('#wrap'), w = wr.clientWidth - 46, h = wr.clientHeight - 46;
+  var fit = Math.min(w / vb.w, h > 150 ? h / vb.h : Infinity);
+  fit = Math.max(0.35, Math.min(view.mode === 'pupils' ? 2.6 : 1.6, fit));
+  return fit * zoom;
+}
+function setZoom(z){ zoom = Math.max(0.5, Math.min(3, Math.round(z * 4) / 4)); renderStage(); renderTools(); }
 function renderStage(){
-  var r = room(), c = cls(), st = $('#stage');
-  scale = computeScale(r);
+  var r = room(), c = cls(), st = $('#stage'), vb = viewBox(r);
+  ox = vb.x; oy = vb.y;
+  scale = computeScale(vb);
   st.className = view.mode === 'layout' ? 'layout' : 'pupils';
-  st.style.width = (r.w * scale) + 'px'; st.style.height = (r.h * scale) + 'px';
+  st.style.width = (vb.w * scale) + 'px'; st.style.height = (vb.h * scale) + 'px';
   st.style.setProperty('--g', (SNAP * 2 * scale) + 'px');
   st.innerHTML = '';
   var num = {}; desks(r).forEach(function(d, i){ num[d.id] = i + 1; });
@@ -693,7 +717,7 @@ function renderStage(){
   fitAll();
 }
 function place(el, it){
-  el.style.left = (it.x * scale) + 'px'; el.style.top = (it.y * scale) + 'px';
+  el.style.left = ((it.x - ox) * scale) + 'px'; el.style.top = ((it.y - oy) * scale) + 'px';
   el.style.width = (it.w * scale) + 'px'; el.style.height = (it.h * scale) + 'px';
 }
 function fitText(el){
@@ -790,7 +814,7 @@ function bindLabel(el, it){
 
 /* ---------- pointer interactions ---------- */
 var stage = $('#stage');
-function unitPt(e){ var b = stage.getBoundingClientRect(); return {x: (e.clientX - b.left) / scale, y: (e.clientY - b.top) / scale}; }
+function unitPt(e){ var b = stage.getBoundingClientRect(); return {x: (e.clientX - b.left) / scale + ox, y: (e.clientY - b.top) / scale + oy}; }
 function snapv(v){ return Math.round(v / SNAP) * SNAP; }
 function onDrag(move, up){
   function mv(e){ move(e); }
@@ -861,7 +885,7 @@ function marquee(e){
   onDrag(function(ev){
     var p = unitPt(ev); moved = true;
     var x = Math.min(p.x, p0.x), y = Math.min(p.y, p0.y), w = Math.abs(p.x - p0.x), h = Math.abs(p.y - p0.y);
-    box.style.left = x * scale + 'px'; box.style.top = y * scale + 'px'; box.style.width = w * scale + 'px'; box.style.height = h * scale + 'px';
+    box.style.left = (x - ox) * scale + 'px'; box.style.top = (y - oy) * scale + 'px'; box.style.width = w * scale + 'px'; box.style.height = h * scale + 'px';
     sel = new Set(base);
     room().items.forEach(function(it){ if (it.x < x + w && it.x + it.w > x && it.y < y + h && it.y + it.h > y) sel.add(it.id); });
     updateSel();
@@ -1265,20 +1289,23 @@ function buildCanvas(){
   var title = $('#expTitle').value.trim(), sub = $('#expSub').value.trim();
   var flip = $('#expFlip').checked, nums = $('#expNums').checked;
   var head = (title ? 80 : 0) + (sub ? 44 : 0) + (title || sub ? 30 : 0);
-  var W = r.w * SC + pad * 2, H = r.h * SC + head + pad * 2;
-  var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  var ctx = cv.getContext('2d');
+  var vb = contentBox(r, 40);
+  var W = vb.w * SC + pad * 2, H = vb.h * SC + head + pad * 2;
+  var k = Math.max(1, Math.min(2, 2800 / Math.max(W, H)));
+  var cv = document.createElement('canvas'); cv.width = Math.round(W * k); cv.height = Math.round(H * k);
+  var ctx = cv.getContext('2d'); ctx.scale(k, k);
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   var ty = pad;
   if (title) { ctx.fillStyle = '#1D2B53'; ctx.font = '800 60px ' + FONT_H; ctx.fillText(title, pad, ty + 56, W - pad * 2); ty += 80; }
   if (sub) { ctx.fillStyle = '#5B6478'; ctx.font = '400 30px ' + FONT_B; ctx.fillText(sub, pad, ty + 32, W - pad * 2); }
   var oy = pad + head;
-  rr(ctx, pad, oy, r.w * SC, r.h * SC, 14); ctx.lineWidth = 2; ctx.strokeStyle = '#D6DCE6'; ctx.stroke();
+  rr(ctx, pad, oy, vb.w * SC, vb.h * SC, 14); ctx.lineWidth = 2; ctx.strokeStyle = '#D6DCE6'; ctx.stroke();
   var num = {}; desks(r).forEach(function(d, i){ num[d.id] = i + 1; });
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   r.items.forEach(function(it){
-    var x = flip ? r.w - it.x - it.w : it.x, y = flip ? r.h - it.y - it.h : it.y;
+    var x = it.x - vb.x, y = it.y - vb.y;
+    if (flip) { x = vb.w - x - it.w; y = vb.h - y - it.h; }
     var X = pad + x * SC, Y = oy + y * SC, w = it.w * SC, h = it.h * SC;
     rr(ctx, X + 2, Y + 2, w - 4, h - 4, 10);
     if (it.k === 'desk') {
