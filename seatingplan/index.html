@@ -113,6 +113,23 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
 .grid2 .btn{white-space:normal;padding:6px 4px;font-size:13.5px}
 .hint{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+[hidden]{display:none!important}
+.palette{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{border:1px solid var(--line);background:var(--sheet);border-radius:8px;padding:8px 6px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;font-size:13px;font-weight:700}
+.tile:hover{border-color:var(--pen);background:var(--pen-soft);color:var(--pen-deep)}
+.tile:active{cursor:grabbing}
+.tile .mini{position:relative;height:46px;width:100%}
+.mini i,.shape i{position:absolute;display:block;border-radius:3px;box-sizing:border-box}
+i.mk-desk{background:#fff;border:2px solid var(--ink)}
+i.mk-teacher{background:var(--pen-soft);border:2px solid var(--pen)}
+i.mk-label{background:var(--amber-soft);border:2px dashed var(--amber)}
+.shape{position:fixed;z-index:1000;pointer-events:none;opacity:.85;filter:drop-shadow(0 6px 12px rgba(0,0,0,.2))}
+.shape i{border-radius:6px}
+.shape.off{opacity:.35}
+#stage.drop{outline:3px dashed var(--green);outline-offset:4px}
+.empty-msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--muted);pointer-events:none;text-align:center;padding:20px}
+.empty-msg b{font-family:var(--head);font-size:24px;color:var(--ink)}
+.empty-msg .btn{pointer-events:auto}
 
 dialog{border:1px solid var(--line);border-radius:10px;padding:20px;max-width:440px;width:92vw;color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.2)}
 dialog::backdrop{background:rgba(20,26,38,.35)}
@@ -170,6 +187,23 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
   </main>
 
   <aside id="panel">
+   <div id="layoutPane">
+    <h2>Furniture</h2>
+    <p class="hint" style="margin:4px 0 10px">Drag onto the room, or click to add. Move anything by dragging it; drag a box around several to move them together.</p>
+    <div class="palette" id="palette"></div>
+    <h3>Quick add</h3>
+    <button class="btn" id="rowsBtn" style="width:100%">Rows of desks…</button>
+    <h3>Selected</h3>
+    <div class="grid2">
+      <button class="btn" id="pDup" title="Ctrl+D">Duplicate</button>
+      <button class="btn" id="pRot" title="R">Turn round</button>
+      <button class="btn" id="pDel" title="Delete key">Delete</button>
+      <button class="btn" id="pAll" title="Ctrl+A">Select all</button>
+    </div>
+    <button class="btn" id="pClear" style="width:100%;margin-top:6px">Clear the whole room</button>
+    <p class="hint" style="margin-top:12px">Tips: arrow keys nudge selected desks; drag the blue corner to resize; click a label to rename it.</p>
+   </div>
+   <div id="pupilPane">
     <h2>Pupils</h2>
     <p class="count" id="count"></p>
     <label class="lab" for="namesIn">Add names (one per line, or paste from a spreadsheet)</label>
@@ -187,6 +221,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
       <button class="btn" id="clearSeats" title="Move everyone off the desks into the list">Clear desks</button>
       <button class="btn" id="clearList" title="Delete everyone in the Not yet seated list">Empty list</button>
     </div>
+   </div>
   </aside>
 </div>
 
@@ -197,10 +232,11 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
     <input type="text" id="roomName" required maxlength="60" placeholder="e.g. MA4">
     <label>Start from</label>
     <div class="tpls">
-      <label><input type="radio" name="tpl" value="rows" checked><span>Rows of pairs<small>5 rows, 30 desks</small></span></label>
+      <label><input type="radio" name="tpl" value="empty" checked><span>Empty room<small>Drag in your own desks</small></span></label>
+      <label><input type="radio" name="tpl" value="rows"><span>Rows of pairs<small>5 rows, 30 desks</small></span></label>
       <label><input type="radio" name="tpl" value="groups"><span>Groups of four<small>8 tables, 32 desks</small></span></label>
       <label><input type="radio" name="tpl" value="horseshoe"><span>Horseshoe<small>Double U, 27 desks</small></span></label>
-      <label><input type="radio" name="tpl" value="blank"><span>Blank room<small>Just the board</small></span></label>
+      <label><input type="radio" name="tpl" value="blank"><span>Board only<small>Board at the front</small></span></label>
     </div>
     <div class="acts"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn pri" value="ok">Create room</button></div>
   </form>
@@ -249,6 +285,7 @@ function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&
 function template(kind){
   var it = [];
   function add(k, x, y, w, h, text){ var o = {id: uid(), k: k, x: x, y: y, w: w, h: h}; if (text) o.text = text; it.push(o); }
+  if (kind === 'empty') return it;
   add('label', 350, 20, 300, 40, 'Board');
   if (kind !== 'blank') add('teacher', 60, 84, 160, 64, "Teacher's desk");
   var r, c, s;
@@ -271,14 +308,19 @@ function template(kind){
 }
 function makeRoom(name, kind){ return {id: uid(), name: name, w: 1000, h: 700, items: template(kind)}; }
 function seed(){
-  var r1 = makeRoom('Room 1 (rows)', 'rows'), r2 = makeRoom('Room 2 (groups)', 'groups');
+  var r1 = makeRoom('My classroom', 'empty');
   var c = {id: uid(), name: 'My first class', roomId: r1.id, seats: {}, unplaced: []};
-  return {rooms: [r1, r2], classes: [c], last: {classId: c.id, roomId: r1.id}};
+  return {v: 2, rooms: [r1], classes: [c], last: {classId: c.id, roomId: r1.id}};
 }
 function load(){
   try {
     var s = JSON.parse(localStorage.getItem(KEY));
-    if (s && s.rooms && s.rooms.length && s.classes) return s;
+    if (s && s.rooms && s.rooms.length && s.classes) {
+      var untouched = s.v !== 2 && s.classes.length === 1 && s.classes[0].name === 'My first class' &&
+        !Object.keys(s.classes[0].seats).length && !s.classes[0].unplaced.length &&
+        s.rooms.length === 2 && s.rooms[0].name === 'Room 1 (rows)' && s.rooms[1].name === 'Room 2 (groups)';
+      if (!untouched) return s;
+    }
   } catch (e) {}
   return seed();
 }
@@ -289,6 +331,7 @@ var view = {classId: null, roomId: null, mode: 'pupils'};
   if (l.classId && cls(l.classId)) { view.classId = l.classId; view.roomId = cls(l.classId).roomId; }
   else if (state.classes[0]) { view.classId = state.classes[0].id; view.roomId = state.classes[0].roomId; }
   else { view.roomId = state.rooms[0].id; view.mode = 'layout'; }
+  if (!room().items.some(function(i){ return i.k === 'desk'; })) view.mode = 'layout';
 })();
 var sel = new Set();
 var hist = [], future = [];
@@ -418,17 +461,7 @@ function renderTools(){
   var gap = function(){ var g = document.createElement('span'); g.className = 'gap'; t.appendChild(g); };
   gap();
   if (view.mode === 'layout') {
-    t.appendChild(tb('+ Desk', function(){ addItems([{k:'desk', w:DW, h:DH}]); }, 'Add one desk'));
-    t.appendChild(tb('+ Pair', function(){ addItems([{k:'desk', w:DW, h:DH}, {k:'desk', w:DW, h:DH, dx:DW}]); }, 'Add two desks side by side'));
-    t.appendChild(tb('+ Rows…', function(){ $('#rowsDlg').showModal(); }, 'Add several rows of desks at once'));
-    t.appendChild(tb("+ Teacher's desk", function(){ addItems([{k:'teacher', w:160, h:64, text:"Teacher's desk"}]); }));
-    t.appendChild(tb('+ Label', function(){ addItems([{k:'label', w:140, h:40, text:'Door'}]); }, 'Board, door, window, cupboard…'));
     gap();
-    var n = sel.size;
-    var d1 = tb('Duplicate', dupSel, 'Duplicate selected (Ctrl+D)'); d1.disabled = !n; t.appendChild(d1);
-    var d2 = tb('Rotate', rotateSel, 'Turn selected desks round (R)'); d2.disabled = !n; t.appendChild(d2);
-    var d3 = tb('Delete', delSel, 'Delete selected (Delete key)'); d3.disabled = !n; t.appendChild(d3);
-    t.appendChild(tb('Select all', function(){ room().items.forEach(function(i){ sel.add(i.id); }); renderStage(); renderTools(); }, 'Ctrl+A'));
     gap();
     var r = room();
     var sz = document.createElement('span'); sz.className = 'msg'; sz.innerHTML = 'Room size ';
@@ -493,6 +526,12 @@ function renderStage(){
     st.appendChild(el);
   });
   st.classList.toggle('single', sel.size === 1);
+  if (!r.items.length || (view.mode === 'pupils' && !desks(r).length)) {
+    var em = document.createElement('div'); em.className = 'empty-msg';
+    if (view.mode === 'layout') em.innerHTML = '<b>Your room is empty</b><span>Drag desks, a teacher\'s desk and the board from the panel on the right and drop them here.</span>';
+    else { em.innerHTML = '<b>No desks in this room yet</b><span>Set out the desks first, then add your pupils.</span><button class="btn pri">Set out desks</button>'; em.querySelector('button').onclick = function(){ setMode('layout'); }; }
+    st.appendChild(em);
+  }
   fitAll();
 }
 function place(el, it){
@@ -510,9 +549,11 @@ function fitAll(){ document.querySelectorAll('#stage .nm, #stage .lbl').forEach(
 
 function renderPanel(){
   var app = $('#app'), c = cls();
-  var show = !!c && view.mode === 'pupils';
-  app.classList.toggle('nopanel', !show);
-  if (!show) return;
+  var lay = view.mode === 'layout';
+  app.classList.toggle('nopanel', !lay && !c);
+  $('#layoutPane').hidden = !lay; $('#pupilPane').hidden = lay;
+  if (lay) { var n = sel.size; ['#pDup', '#pRot', '#pDel'].forEach(function(q){ $(q).disabled = !n; }); $('#pClear').disabled = !room().items.length; return; }
+  if (!c) return;
   renderCount();
   var u = $('#unplaced'); u.innerHTML = '';
   if (!c.unplaced.length) { u.innerHTML = '<span class="empty">Everyone has a seat.</span>'; }
@@ -590,6 +631,7 @@ function onDrag(move, up){
 function updateSel(){
   stage.querySelectorAll('.item').forEach(function(el){ el.classList.toggle('sel', sel.has(el.dataset.id)); });
   stage.classList.toggle('single', sel.size === 1);
+  if (view.mode === 'layout') ['#pDup', '#pRot', '#pDel'].forEach(function(q){ $(q).disabled = !sel.size; });
 }
 
 stage.addEventListener('pointerdown', function(e){
@@ -774,8 +816,77 @@ $('#rowsForm').addEventListener('submit', function(){
   addItems(list);
 });
 
+/* ---------- furniture palette ---------- */
+function grid(cols, rows){ var p = []; for (var r = 0; r < rows; r++) for (var c = 0; c < cols; c++) p.push({k: 'desk', x: c * DW, y: r * DH, w: DW, h: DH}); return p; }
+var PALETTE = [
+  {label: 'Desk', parts: grid(1, 1)},
+  {label: 'Pair', parts: grid(2, 1)},
+  {label: 'Row of 3', parts: grid(3, 1)},
+  {label: 'Group of 4', parts: grid(2, 2)},
+  {label: 'Group of 6', parts: grid(3, 2)},
+  {label: "Teacher's desk", parts: [{k: 'teacher', x: 0, y: 0, w: 160, h: 64, text: "Teacher's desk"}]},
+  {label: 'Board', parts: [{k: 'label', x: 0, y: 0, w: 300, h: 40, text: 'Board'}]},
+  {label: 'Door', parts: [{k: 'label', x: 0, y: 0, w: 100, h: 40, text: 'Door'}]},
+  {label: 'Window', parts: [{k: 'label', x: 0, y: 0, w: 220, h: 30, text: 'Window'}]},
+  {label: 'Label', parts: [{k: 'label', x: 0, y: 0, w: 140, h: 40, text: 'Cupboard'}]}
+];
+function bounds(parts){ var w = 0, h = 0; parts.forEach(function(p){ w = Math.max(w, p.x + p.w); h = Math.max(h, p.y + p.h); }); return {w: w, h: h}; }
+function shapeHTML(parts, k){ return parts.map(function(p){ return '<i class="mk-' + p.k + '" style="left:' + p.x * k + 'px;top:' + p.y * k + 'px;width:' + p.w * k + 'px;height:' + p.h * k + 'px"></i>'; }).join(''); }
+function buildPalette(){
+  var pal = $('#palette');
+  PALETTE.forEach(function(def){
+    var b = bounds(def.parts), k = Math.min(100 / b.w, 42 / b.h, 0.42);
+    var t = document.createElement('div'); t.className = 'tile'; t.tabIndex = 0; t.setAttribute('role', 'button');
+    t.title = 'Drag onto the room, or click to add';
+    t.innerHTML = '<div class="mini"><div style="position:absolute;left:50%;top:50%;width:' + b.w * k + 'px;height:' + b.h * k + 'px;transform:translate(-50%,-50%)">' + shapeHTML(def.parts, k) + '</div></div><span>' + esc(def.label) + '</span>';
+    t.addEventListener('pointerdown', function(e){ if (e.button === 0) dragNew(e, def); });
+    t.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); addParts(def.parts); } });
+    pal.appendChild(t);
+  });
+}
+function addParts(parts, at){
+  var r = room(), b = bounds(parts), snap = snapshot(), x0, y0;
+  if (at) {
+    x0 = Math.max(0, Math.min(r.w - b.w, snapv(at.x - b.w / 2))); y0 = Math.max(0, Math.min(r.h - b.h, snapv(at.y - b.h / 2)));
+  } else { var p = findSpot(b.w, b.h); x0 = p.x; y0 = p.y; }
+  sel.clear();
+  parts.forEach(function(p){
+    var it = {id: uid(), k: p.k, x: x0 + p.x, y: y0 + p.y, w: p.w, h: p.h}; if (p.text) it.text = p.text;
+    r.items.push(it); sel.add(it.id);
+  });
+  commit(snap); render();
+}
+function dragNew(e, def){
+  e.preventDefault();
+  var x0 = e.clientX, y0 = e.clientY, ghost = null, b = bounds(def.parts);
+  function inStage(ev){ var rc = stage.getBoundingClientRect(); return ev.clientX >= rc.left && ev.clientX <= rc.right && ev.clientY >= rc.top && ev.clientY <= rc.bottom; }
+  onDrag(function(ev){
+    if (!ghost) {
+      if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
+      ghost = document.createElement('div'); ghost.className = 'shape';
+      ghost.style.width = b.w * scale + 'px'; ghost.style.height = b.h * scale + 'px';
+      ghost.innerHTML = shapeHTML(def.parts, scale); document.body.appendChild(ghost);
+    }
+    ghost.style.left = (ev.clientX - b.w * scale / 2) + 'px'; ghost.style.top = (ev.clientY - b.h * scale / 2) + 'px';
+    var on = inStage(ev); ghost.classList.toggle('off', !on); stage.classList.toggle('drop', on);
+  }, function(ev){
+    stage.classList.remove('drop');
+    if (!ghost) { addParts(def.parts); return; }
+    ghost.remove();
+    if (inStage(ev)) addParts(def.parts, unitPt(ev));
+  });
+}
+buildPalette();
+$('#rowsBtn').onclick = function(){ $('#rowsDlg').showModal(); };
+$('#pDup').onclick = dupSel; $('#pRot').onclick = rotateSel; $('#pDel').onclick = delSel;
+$('#pAll').onclick = function(){ room().items.forEach(function(i){ sel.add(i.id); }); updateSel(); renderTools(); };
+$('#pClear').onclick = function(){
+  if (!confirm('Remove every desk and label from this room? (You can undo this.)')) return;
+  room().items.forEach(function(i){ sel.add(i.id); }); delSel();
+};
+
 /* ---------- classes & rooms ---------- */
-function selectClass(id){ var c = cls(id); view.classId = id; view.roomId = c.roomId; view.mode = 'pupils'; sel.clear(); save(); render(); }
+function selectClass(id){ var c = cls(id); view.classId = id; view.roomId = c.roomId; view.mode = desks(room(c.roomId)).length ? 'pupils' : 'layout'; sel.clear(); save(); render(); }
 function selectRoom(id){ view.classId = null; view.roomId = id; view.mode = 'layout'; sel.clear(); save(); render(); }
 function setMode(m){ view.mode = m; sel.clear(); render(); }
 function moveClassToRoom(c, rid){
@@ -808,7 +919,7 @@ function delClass(id){
 $('#addRoom').onclick = function(){ $('#roomName').value = ''; $('#roomDlg').showModal(); };
 $('#roomForm').addEventListener('submit', function(){
   if ($('#roomDlg').returnValue === 'cancel') return;
-  var snap = snapshot(), kind = (document.querySelector('input[name=tpl]:checked') || {}).value || 'rows';
+  var snap = snapshot(), kind = (document.querySelector('input[name=tpl]:checked') || {}).value || 'empty';
   var r = makeRoom($('#roomName').value.trim() || 'New room', kind);
   state.rooms.push(r); commit(snap); selectRoom(r.id);
 });
