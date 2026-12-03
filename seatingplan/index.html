@@ -1261,11 +1261,11 @@ function drawFit(ctx, text, cx, cy, maxW, maxH, maxFs, weight, family){
 }
 function rr(ctx, x, y, w, h, r){ ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 function buildCanvas(){
-  var c = cls(), r = room(), S = 2, pad = 50;
+  var c = cls(), r = room(), SC = 2, pad = 50;
   var title = $('#expTitle').value.trim(), sub = $('#expSub').value.trim();
   var flip = $('#expFlip').checked, nums = $('#expNums').checked;
   var head = (title ? 80 : 0) + (sub ? 44 : 0) + (title || sub ? 30 : 0);
-  var W = r.w * S + pad * 2, H = r.h * S + head + pad * 2;
+  var W = r.w * SC + pad * 2, H = r.h * SC + head + pad * 2;
   var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   var ctx = cv.getContext('2d');
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
@@ -1274,12 +1274,12 @@ function buildCanvas(){
   if (title) { ctx.fillStyle = '#1D2B53'; ctx.font = '800 60px ' + FONT_H; ctx.fillText(title, pad, ty + 56, W - pad * 2); ty += 80; }
   if (sub) { ctx.fillStyle = '#5B6478'; ctx.font = '400 30px ' + FONT_B; ctx.fillText(sub, pad, ty + 32, W - pad * 2); }
   var oy = pad + head;
-  rr(ctx, pad, oy, r.w * S, r.h * S, 14); ctx.lineWidth = 2; ctx.strokeStyle = '#D6DCE6'; ctx.stroke();
+  rr(ctx, pad, oy, r.w * SC, r.h * SC, 14); ctx.lineWidth = 2; ctx.strokeStyle = '#D6DCE6'; ctx.stroke();
   var num = {}; desks(r).forEach(function(d, i){ num[d.id] = i + 1; });
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   r.items.forEach(function(it){
     var x = flip ? r.w - it.x - it.w : it.x, y = flip ? r.h - it.y - it.h : it.y;
-    var X = pad + x * S, Y = oy + y * S, w = it.w * S, h = it.h * S;
+    var X = pad + x * SC, Y = oy + y * SC, w = it.w * SC, h = it.h * SC;
     rr(ctx, X + 2, Y + 2, w - 4, h - 4, 10);
     if (it.k === 'desk') {
       ctx.fillStyle = '#fff'; ctx.fill(); ctx.setLineDash([]); ctx.lineWidth = 4; ctx.strokeStyle = '#1D2B53'; ctx.stroke();
