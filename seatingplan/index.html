@@ -37,6 +37,8 @@ button{cursor:pointer}
 .btn.pri{background:var(--pen);border-color:var(--pen);color:#fff}
 .btn.pri:hover{background:var(--pen-deep);color:#fff}
 .btn.sm{padding:4px 8px;font-size:13px}
+a.btn{text-decoration:none;color:inherit;display:inline-block}
+.homelink{color:var(--pen)!important;border-color:var(--pen)!important;font-weight:700}
 .btn:disabled{opacity:.45;cursor:default;border-color:var(--line);color:inherit}
 .btn.on{background:var(--pen-soft);border-color:var(--pen);color:var(--pen-deep);font-weight:700}
 
@@ -191,6 +193,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
   <span class="ptitle">Seating plans</span>
   <span style="flex:1"></span>
   <div class="right">
+    <a class="btn sm homelink" href="https://www.bytesizeapp.co.uk/">&larr; Byte Size Classroom home</a>
     <button class="btn sm" id="helpBtn">How it works</button>
     <button class="btn sm" id="backupBtn" title="Download your rooms and classes as a file on your computer, so you can open them again later">Save to file</button>
     <button class="btn sm" id="restoreBtn" title="Open a file you saved earlier">Open file</button>
