@@ -38,6 +38,9 @@ button{cursor:pointer}
 .btn.pri:hover{background:var(--pen-deep);color:#fff}
 .btn.sm{padding:4px 8px;font-size:13px}
 a.btn{text-decoration:none;color:inherit;display:inline-block}
+.saved{font-size:12.5px;color:var(--muted);margin-right:6px;white-space:nowrap}
+.saved.ok{color:var(--green)}
+.saved.off{color:var(--amber)}
 .homelink{color:var(--pen)!important;border-color:var(--pen)!important;font-weight:700}
 .btn:disabled{opacity:.45;cursor:default;border-color:var(--line);color:inherit}
 .btn.on{background:var(--pen-soft);border-color:var(--pen);color:var(--pen-deep);font-weight:700}
@@ -207,6 +210,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
   <span class="ptitle">Seating plans</span>
   <span style="flex:1"></span>
   <div class="right">
+    <span class="saved" id="savedState"></span>
     <a class="btn sm homelink" href="https://www.bytesizeapp.co.uk/">&larr; Byte Size Classroom home</a>
     <button class="btn sm" id="helpBtn">How it works</button>
     <button class="btn sm" id="backupBtn" title="Download your rooms and classes as a file on your computer, so you can open them again later">Save to file</button>
@@ -467,22 +471,49 @@ function snapshot(){ return JSON.stringify({rooms: state.rooms, classes: state.c
 function pushHist(snap){
   hist.push(snap || snapshot()); if (hist.length > 80) hist.shift(); future = [];
 }
-var dirty = false;
+/* dirty = changes not yet written to this browser. Only a tab with unsaved changes ever writes,
+   so an old tab left open can never overwrite newer work from another tab. */
+var dirty = false, lastWritten = null;
 function save(){
   state.last = {classId: view.classId, roomId: view.roomId};
-  if (!remember) { dirty = true; return; }
+  dirty = true; showSaved();
+  if (!remember) return;
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(writeStore, 150);
+  saveTimer = setTimeout(writeStore, 120);
 }
 function writeStore(){
-  if (!remember) return;
-  try { localStorage.setItem(KEY, JSON.stringify(state)); dirty = false; }
-  catch (e) { dirty = true; toast('This browser would not save your plans. Use Save to file.'); }
+  clearTimeout(saveTimer);
+  if (!remember || !dirty) return;
+  try { lastWritten = JSON.stringify(state); localStorage.setItem(KEY, lastWritten); dirty = false; }
+  catch (e) { toast('This browser would not save your plans. Use Save to file.'); }
+  showSaved();
 }
+function showSaved(){
+  var el = document.getElementById('savedState'); if (!el) return;
+  if (!remember) { el.textContent = 'Not saved on this computer'; el.className = 'saved off'; }
+  else if (dirty) { el.textContent = 'Saving…'; el.className = 'saved'; }
+  else { el.textContent = '✓ Saved on this computer'; el.className = 'saved ok'; }
+}
+function flush(){ if (remember && dirty) writeStore(); }
+window.addEventListener('pagehide', flush);
+document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'hidden') flush(); });
 window.addEventListener('beforeunload', function(e){
-  if (remember) { clearTimeout(saveTimer); writeStore(); }
-  if (!dirty) return;
+  flush();
+  if (remember || !dirty) return;
   e.preventDefault(); e.returnValue = '';
+});
+/* another tab saved: pick up its changes */
+window.addEventListener('storage', function(e){
+  if (e.key !== KEY || !remember || !e.newValue || e.newValue === lastWritten) return;
+  try {
+    var d = migrate(JSON.parse(e.newValue));
+    var a = document.activeElement; if (a && a.isContentEditable) a.blur();
+    state.rooms = d.rooms; state.classes = d.classes; dirty = false;
+    if (view.classId && !cls()) view.classId = state.classes[0] ? state.classes[0].id : null;
+    if (view.classId) view.roomId = cls().roomId;
+    if (!room()) view.roomId = state.rooms[0].id;
+    sel.clear(); render(); toast('Updated with changes from another tab');
+  } catch (err) {}
 });
 function restoreSnap(s){
   var d = JSON.parse(s); state.rooms = d.rooms; state.classes = d.classes;
@@ -778,7 +809,7 @@ function bindName(el, it){
   el.addEventListener('input', function(){
     var c = cls(), v = el.textContent.replace(/\s+/g, ' ');
     if (v.trim()) S(c)[it.id] = v.trim(); else delete S(c)[it.id];
-    fitText(el); renderCount();
+    fitText(el); renderCount(); save();
   });
   el.addEventListener('blur', function(){
     var c = cls(), now = el.textContent.replace(/\s+/g, ' ').trim(), was = orig.replace(/\s+/g, ' ').trim();
@@ -806,7 +837,7 @@ function bindName(el, it){
 function bindLabel(el, it){
   var before = null, orig = '';
   el.addEventListener('focus', function(){ before = snapshot(); orig = el.textContent; });
-  el.addEventListener('input', function(){ it.text = el.textContent.replace(/\s+/g, ' ').trim(); fitText(el); });
+  el.addEventListener('input', function(){ it.text = el.textContent.replace(/\s+/g, ' ').trim(); fitText(el); save(); });
   el.addEventListener('blur', function(){ if (el.textContent !== orig) { commit(before); renderTools(); } });
   el.addEventListener('paste', plainPaste);
   el.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); el.blur(); } });
@@ -1397,10 +1428,10 @@ $('#helpBtn').onclick = function(){ $('#helpDlg').showModal(); };
   if (!canStore()) { chk.disabled = true; chk.parentNode.title = 'This browser is blocking storage, so plans cannot be remembered. Use Save to file.'; }
   chk.onchange = function(){
     remember = chk.checked;
-    if (remember) { localStorage.removeItem(PREF); writeStore(); toast('Your plans will be remembered on this computer'); }
+    if (remember) { localStorage.removeItem(PREF); dirty = true; writeStore(); toast('Your plans will be remembered on this computer'); }
     else {
       try { localStorage.removeItem(KEY); localStorage.setItem(PREF, '0'); } catch (e) {}
-      dirty = true; toast('Nothing will be kept on this computer after you close the page');
+      dirty = true; showSaved(); toast('Nothing will be kept on this computer after you close the page');
     }
   };
   $('#wipeBtn').onclick = function(){
@@ -1434,7 +1465,7 @@ document.addEventListener('keydown', function(e){
 var rt; window.addEventListener('resize', function(){ clearTimeout(rt); rt = setTimeout(renderStage, 120); });
 if (document.fonts) document.fonts.ready.then(fitAll);
 
-render();
+render(); showSaved();
 try { if (remember && !localStorage.getItem('bsc-seating-seen')) { localStorage.setItem('bsc-seating-seen', '1'); $('#helpDlg').showModal(); } } catch (e) {}
 window.__seating = {state: state, view: view};
 })();
