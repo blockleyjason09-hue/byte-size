@@ -4,11 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Seating plans | Byte Size Classroom</title>
-<meta name="description" content="Design classroom seating plans: lay out desks for each room, type pupils' names onto desks, drag them around and export as PDF or PNG.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700;800&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<meta name="description" content="Design classroom seating plans: lay out desks for each room, type pupils' names onto desks, drag them around and export as PDF or PNG. Everything stays on your own computer.">
+<!-- Privacy: this page may only load files from this site, and may not send data anywhere (connect-src 'none'). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
 <style>
+@font-face{font-family:"Alegreya";font-weight:700;font-display:swap;src:url(vendor/alegreya-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Alegreya";font-weight:800;font-display:swap;src:url(vendor/alegreya-latin-800-normal.woff2) format("woff2")}
+@font-face{font-family:"Atkinson Hyperlegible";font-weight:400;font-display:swap;src:url(vendor/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Atkinson Hyperlegible";font-weight:700;font-display:swap;src:url(vendor/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2")}
 :root{
   --paper:#FBF9F4; --sheet:#FFFFFF; --ink:#1D2B53; --muted:#5B6478; --line:#D6DCE6; --rule:#E7EDF5;
   --pen:#2347A6; --pen-deep:#18337C; --pen-soft:#E6ECF9; --green:#1F7A47; --green-soft:#E5F3EA;
@@ -28,7 +32,7 @@ button{cursor:pointer}
 .bname .cls{color:var(--pen)}
 .ptitle{font-family:var(--head);font-weight:700;font-size:20px;color:var(--muted);border-left:2px solid var(--line);padding-left:12px;margin-left:2px}
 .top .right{display:flex;gap:8px;align-items:center}
-.btn{border:1px solid var(--line);background:var(--sheet);border-radius:6px;padding:6px 11px;line-height:1.2;white-space:nowrap}
+.btn{border:1px solid var(--line);background:var(--sheet);border-radius:7px;padding:8px 13px;line-height:1.2;white-space:nowrap}
 .btn:hover{border-color:var(--pen);color:var(--pen)}
 .btn.pri{background:var(--pen);border-color:var(--pen);color:#fff}
 .btn.pri:hover{background:var(--pen-deep);color:#fff}
@@ -57,6 +61,10 @@ h3{font-size:14px;margin:16px 0 6px;color:var(--muted);text-transform:uppercase;
 .list li:hover .ic,.list li.active .ic{visibility:visible}
 .list li .ic:hover{color:var(--pen);background:var(--sheet)}
 .list li .ic.del:hover{color:var(--bad)}
+.privacy p{margin:5px 0 8px}
+.privacy .check{display:flex;gap:7px;align-items:flex-start;font-size:12.5px;color:var(--ink);cursor:pointer}
+.privacy .check small{display:block;color:var(--muted)}
+.privacy .check input{margin-top:2px}
 .note{font-size:12.5px;color:var(--muted);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
 
 main{display:flex;flex-direction:column;min-width:0;min-height:0}
@@ -77,6 +85,24 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .tools .msg{font-size:13px;color:var(--muted)}
 .tools .warn{font-size:13px;color:var(--amber)}
 
+.steps{display:flex;gap:8px;padding:10px 16px;background:var(--sheet);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.step{flex:1;min-width:170px;display:flex;align-items:center;gap:10px;border:2px solid var(--line);background:var(--sheet);border-radius:10px;padding:8px 12px;text-align:left}
+.step .n{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:var(--paper);border:2px solid var(--line);color:var(--muted)}
+.step b{display:block;font-size:15px}
+.step small{display:block;color:var(--muted);font-size:12.5px}
+.step:hover{border-color:var(--pen)}
+.step.on{border-color:var(--pen);background:var(--pen-soft)}
+.step.on .n{background:var(--pen);border-color:var(--pen);color:#fff}
+.step.done .n{background:var(--green);border-color:var(--green);color:#fff}
+.howto{padding-left:20px;margin:0}
+.howto li{margin-bottom:10px}
+#printArea{display:none}
+@media print{
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block!important}
+  #printArea img{width:100%;height:auto}
+  @page{size:landscape;margin:10mm}
+}
 #wrap{flex:1;overflow:auto;padding:22px;min-height:0}
 #stage{position:relative;margin:0 auto;background:var(--sheet);border:1px solid var(--line);border-radius:8px;box-shadow:0 1px 3px rgba(29,43,83,.06);user-select:none;-webkit-user-select:none}
 #stage.layout{background-image:radial-gradient(circle,#C9D3E3 1px,transparent 1.2px);background-size:var(--g) var(--g);background-position:calc(var(--g)/2) calc(var(--g)/2)}
@@ -165,6 +191,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
   <span class="ptitle">Seating plans</span>
   <span style="flex:1"></span>
   <div class="right">
+    <button class="btn sm" id="helpBtn">How it works</button>
     <button class="btn sm" id="backupBtn" title="Download your rooms and classes as a file on your computer, so you can open them again later">Save to file</button>
     <button class="btn sm" id="restoreBtn" title="Open a file you saved earlier">Open file</button>
     <input type="file" id="restoreFile" accept=".json,application/json" hidden>
@@ -177,11 +204,17 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
     <ul class="list" id="classList"></ul>
     <div class="sechead"><h2>Classrooms</h2><button class="btn sm" id="addRoom">+ New room</button></div>
     <ul class="list" id="roomList"></ul>
-    <p class="note"><b>Nothing is saved.</b> Pupil names stay on this page only and are wiped when you close or refresh it. Export your plan as a PDF or PNG before you leave, or use <b>Save to file</b> to keep a copy you can open again later.</p>
+    <div class="note privacy">
+      <b>Your data stays on this computer</b>
+      <p>Class lists and plans are kept only in this browser. They are never sent to Byte Size or anyone else, and the page is locked so it cannot send data over the internet. No accounts, no cookies, no tracking.</p>
+      <label class="check sm"><input type="checkbox" id="rememberChk"><span>Remember my plans on this computer<small>Untick on a shared computer: then nothing is kept after you close the page.</small></span></label>
+      <button class="btn sm" id="wipeBtn" style="width:100%;margin-top:8px;white-space:normal">Delete all my data from this browser</button>
+    </div>
   </aside>
 
   <main>
     <div class="bar" id="bar"></div>
+    <nav class="steps" id="steps" aria-label="Steps"></nav>
     <div class="tools" id="tools"></div>
     <div id="wrap"><div id="stage"></div></div>
   </main>
@@ -206,9 +239,11 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
    <div id="pupilPane">
     <h2>Pupils</h2>
     <p class="count" id="count"></p>
-    <label class="lab" for="namesIn">Add names (one per line, or paste from a spreadsheet)</label>
+    <button class="btn pri" id="uploadBtn" style="width:100%;margin-top:10px">Upload a class list (Excel or CSV)</button>
+    <input type="file" id="uploadFile" accept=".xlsx,.xls,.csv,.txt,.ods" hidden>
+    <label class="lab" for="namesIn">…or type or paste names, one per line</label>
     <textarea id="namesIn" rows="5" placeholder="Amelia Jones&#10;Ben Okafor&#10;..."></textarea>
-    <button class="btn pri" id="addNames" style="margin-top:6px;width:100%">Add to list</button>
+    <button class="btn" id="addNames" style="margin-top:6px;width:100%">Add these names</button>
     <h3>Not yet seated <span id="unCount"></span></h3>
     <div id="unplaced"></div>
     <p class="hint">Drag a name onto a desk, or type straight onto a desk. Drag a seated pupil onto another desk to swap, or back here to unseat them.</p>
@@ -265,11 +300,26 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
     <label class="check"><input type="checkbox" id="expFlip"><span>Teacher's view<small>Turn the plan round so the front of the room is at the bottom, as you see it from the board.</small></span></label>
     <label class="check"><input type="checkbox" id="expNums"><span>Show desk numbers on empty desks</span></label>
     <img id="preview" alt="Preview of the exported plan">
-    <div class="acts"><button class="btn" value="cancel" formnovalidate>Close</button><button class="btn" type="button" id="expPng">Download PNG</button><button class="btn pri" type="button" id="expPdf">Download PDF</button></div>
+    <div class="acts"><button class="btn" value="cancel" formnovalidate>Close</button><button class="btn" type="button" id="expPrint">Print</button><button class="btn" type="button" id="expPng">Picture (PNG)</button><button class="btn pri" type="button" id="expPdf">PDF</button></div>
   </form>
 </dialog>
 
 <div class="toast" id="toast"></div>
+<div id="printArea"></div>
+
+<dialog id="helpDlg">
+  <form method="dialog">
+    <h2>How it works</h2>
+    <ol class="howto">
+      <li><b>Set out the room.</b> Drag desks, groups, your desk and the board from the right-hand panel onto the room. Drag anything to move it.</li>
+      <li><b>Seat your pupils.</b> Upload your class list (Excel or CSV) or paste the names, then drag each name onto a desk, or press <i>Fill empty desks</i>, <i>Shuffle</i> or <i>A–Z</i>. You can also click a desk and type.</li>
+      <li><b>Print or download</b> the plan as a PDF or picture. Tick <i>Teacher's view</i> to see it from the front of the room.</li>
+    </ol>
+    <p class="hint">Add a class for each group you teach. Classes can share a classroom, so you only set a room out once.</p>
+    <p class="hint"><b>Privacy:</b> names never leave this computer. Untick <i>Remember my plans</i> on a shared computer.</p>
+    <div class="acts"><button class="btn pri" value="ok">Got it</button></div>
+  </form>
+</dialog>
 
 <script>
 (function(){
@@ -312,9 +362,16 @@ function seed(){
   var c = {id: uid(), name: 'My first class', roomId: r1.id, seats: {}, unplaced: []};
   return {v: 2, rooms: [r1], classes: [c], last: {classId: c.id, roomId: r1.id}};
 }
+var PREF = 'bsc-seating-remember';
+function canStore(){ try { var k = '__t'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return true; } catch (e) { return false; } }
+var remember = canStore() && localStorage.getItem(PREF) !== '0';
 function load(){
-  /* Nothing is kept between visits. Remove anything an earlier version of this page stored. */
-  try { localStorage.removeItem(KEY); } catch (e) {}
+  if (remember) {
+    try {
+      var s = JSON.parse(localStorage.getItem(KEY));
+      if (s && s.rooms && s.rooms.length && s.classes) return s;
+    } catch (e) {}
+  }
   return seed();
 }
 var state = load();
@@ -341,12 +398,23 @@ function ordered(items){
   });
 }
 function snapshot(){ return JSON.stringify({rooms: state.rooms, classes: state.classes}); }
-function remember(snap){
+function pushHist(snap){
   hist.push(snap || snapshot()); if (hist.length > 80) hist.shift(); future = [];
 }
-function save(){ dirty = true; }
 var dirty = false;
+function save(){
+  state.last = {classId: view.classId, roomId: view.roomId};
+  if (!remember) { dirty = true; return; }
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(writeStore, 150);
+}
+function writeStore(){
+  if (!remember) return;
+  try { localStorage.setItem(KEY, JSON.stringify(state)); dirty = false; }
+  catch (e) { dirty = true; toast('This browser would not save your plans. Use Save to file.'); }
+}
 window.addEventListener('beforeunload', function(e){
+  if (remember) { clearTimeout(saveTimer); writeStore(); }
   if (!dirty) return;
   e.preventDefault(); e.returnValue = '';
 });
@@ -361,7 +429,7 @@ function restoreSnap(s){
 }
 function undo(){ if (!hist.length) return; future.push(snapshot()); restoreSnap(hist.pop()); }
 function redo(){ if (!future.length) return; hist.push(snapshot()); restoreSnap(future.pop()); }
-function commit(snap){ remember(snap); save(); }
+function commit(snap){ pushHist(snap); save(); }
 
 function toast(msg){
   var t = $('#toast'); t.textContent = msg; t.classList.add('show');
@@ -370,7 +438,7 @@ function toast(msg){
 
 /* ---------- rendering ---------- */
 var scale = 1;
-function render(){ renderLists(); renderBar(); renderTools(); renderStage(); renderPanel(); }
+function render(){ renderLists(); renderBar(); renderSteps(); renderTools(); renderStage(); renderPanel(); }
 
 function renderLists(){
   var cl = $('#classList'); cl.innerHTML = '';
@@ -417,30 +485,41 @@ function renderBar(){
   ti.onkeydown = function(e){ if (e.key === 'Enter') ti.blur(); };
   bar.appendChild(ti);
   if (c) {
-    var lab = document.createElement('label'); lab.textContent = 'Room'; lab.htmlFor = 'roomSel';
+    var lab = document.createElement('label'); lab.textContent = 'Classroom'; lab.htmlFor = 'roomSel';
     var s = document.createElement('select'); s.id = 'roomSel';
     state.rooms.forEach(function(rr){ var o = document.createElement('option'); o.value = rr.id; o.textContent = rr.name; if (rr.id === c.roomId) o.selected = true; s.appendChild(o); });
     s.onchange = function(){ moveClassToRoom(c, s.value); };
     bar.appendChild(lab); bar.appendChild(s);
   } else {
     var info = document.createElement('span'); info.className = 'hint'; info.style.margin = '0';
-    info.textContent = 'Editing this classroom layout';
+    info.textContent = 'Setting out this classroom. Pick a class on the left to seat pupils.';
     bar.appendChild(info);
   }
   var sp = document.createElement('span'); sp.className = 'sp'; bar.appendChild(sp);
   if (c) {
-    var seg = document.createElement('div'); seg.className = 'seg';
-    seg.innerHTML = '<button data-m="pupils">Pupils</button><button data-m="layout">Edit room layout</button>';
-    seg.querySelectorAll('button').forEach(function(b){
-      if (b.dataset.m === view.mode) b.className = 'on';
-      b.onclick = function(){ setMode(b.dataset.m); };
-    });
-    bar.appendChild(seg);
-    var ex = document.createElement('button'); ex.className = 'btn pri'; ex.textContent = 'Export PDF / PNG';
-    ex.onclick = openExport; bar.appendChild(ex);
+    var hintr = document.createElement('span'); hintr.className = 'hint'; hintr.style.margin = '0';
+    hintr.textContent = 'Click the class name to rename it'; bar.appendChild(hintr);
   }
 }
 
+function renderSteps(){
+  var el = $('#steps'), c = cls();
+  el.hidden = !c; if (!c) return;
+  var ds = desks(), seated = ds.filter(function(d){ return c.seats[d.id]; }).length;
+  var steps = [
+    {n: 1, t: 'Set out the room', s: ds.length ? ds.length + ' desks' : 'Drag in desks', m: 'layout', done: ds.length > 0},
+    {n: 2, t: 'Seat your pupils', s: seated ? seated + ' seated' + (c.unplaced.length ? ', ' + c.unplaced.length + ' waiting' : '') : 'Upload or type names', m: 'pupils', done: seated > 0 && !c.unplaced.length},
+    {n: 3, t: 'Print or download', s: 'PDF, picture or print', m: 'export', done: false}
+  ];
+  el.innerHTML = '';
+  steps.forEach(function(st){
+    var b = document.createElement('button'); b.type = 'button';
+    b.className = 'step' + (view.mode === st.m ? ' on' : '') + (st.done && view.mode !== st.m ? ' done' : '');
+    b.innerHTML = '<span class="n">' + (st.done && view.mode !== st.m ? '✓' : st.n) + '</span><span><b>' + st.t + '</b><small>' + esc(st.s) + '</small></span>';
+    b.onclick = function(){ if (st.m === 'export') openExport(); else setMode(st.m); };
+    el.appendChild(b);
+  });
+}
 function tb(label, fn, title, cls_){
   var b = document.createElement('button'); b.className = 'btn sm' + (cls_ ? ' ' + cls_ : ''); b.textContent = label;
   if (title) b.title = title; b.onclick = fn; return b;
@@ -453,8 +532,10 @@ function renderTools(){
   var gap = function(){ var g = document.createElement('span'); g.className = 'gap'; t.appendChild(g); };
   gap();
   if (view.mode === 'layout') {
-    gap();
-    gap();
+    var lm = document.createElement('span'); lm.className = 'msg';
+    lm.textContent = 'Drag furniture in from the right. Drag anything in the room to move it.';
+    t.appendChild(lm);
+    var sp2 = document.createElement('span'); sp2.style.flex = '1'; t.appendChild(sp2);
     var r = room();
     var sz = document.createElement('span'); sz.className = 'msg'; sz.innerHTML = 'Room size ';
     var wi = document.createElement('input'); wi.type = 'number'; wi.className = 'sizein'; wi.min = 400; wi.max = 3000; wi.step = 50; wi.value = r.w; wi.title = 'Width';
@@ -475,7 +556,7 @@ function renderTools(){
     }
   } else {
     var m = document.createElement('span'); m.className = 'msg';
-    m.textContent = 'Click a desk to type a name. Press Enter to jump to the next desk. Drag names to move or swap pupils.';
+    m.textContent = 'Drag a name onto a desk, or click a desk and type. Drag a seated pupil onto another desk to swap them.';
     t.appendChild(m);
   }
 }
@@ -563,6 +644,7 @@ function renderPanel(){
 }
 function renderCount(){
   var c = cls(); if (!c) return;
+  renderSteps();
   var nd = desks().length, seated = desks().filter(function(d){ return c.seats[d.id]; }).length;
   $('#count').innerHTML = '<b>' + seated + '</b> seated · <b>' + c.unplaced.length + '</b> waiting · ' + nd + ' desks' +
     (seated + c.unplaced.length > nd ? '<br><span style="color:var(--bad)">More pupils than desks.</span>' : '');
@@ -949,8 +1031,64 @@ $('#addNames').onclick = function(){
   var c = cls(), names = parseNames($('#namesIn').value);
   if (!names.length) { $('#namesIn').focus(); return; }
   var snap = snapshot();
-  c.unplaced = c.unplaced.concat(names); $('#namesIn').value = '';
+  c.unplaced = c.unplaced.concat(names); $('#namesIn').value = ''; $('#addNames').classList.remove('pri');
   commit(snap); render(); toast(names.length + ' name' + (names.length === 1 ? '' : 's') + ' added');
+};
+var xlsxP = null;
+function loadXLSX(){
+  if (window.XLSX) return Promise.resolve();
+  if (!xlsxP) xlsxP = new Promise(function(res, rej){
+    var sc = document.createElement('script'); sc.src = 'vendor/xlsx.full.min.js';
+    sc.onload = res; sc.onerror = function(){ xlsxP = null; rej(); }; document.head.appendChild(sc);
+  });
+  return xlsxP;
+}
+function namesFromRows(rows){
+  rows = rows.map(function(r){ return (r || []).map(function(v){ return v == null ? '' : String(v).trim(); }); })
+             .filter(function(r){ return r.some(Boolean); });
+  if (!rows.length) return [];
+  var fIdx = -1, sIdx = -1, nIdx = -1, hRow = -1;
+  for (var i = 0; i < Math.min(8, rows.length) && hRow < 0; i++) {
+    rows[i].forEach(function(v, j){
+      var h = v.toLowerCase();
+      if (/^(legal |preferred )?(forename|first ?name|given name)s?$/.test(h) && fIdx < 0) fIdx = j;
+      else if (/^(legal )?(surname|last ?name|family name)$/.test(h) && sIdx < 0) sIdx = j;
+      else if (/^(pupil|student)?\s*(full )?name$/.test(h) && nIdx < 0) nIdx = j;
+    });
+    if (fIdx >= 0 || sIdx >= 0 || nIdx >= 0) hRow = i;
+  }
+  var body = hRow >= 0 ? rows.slice(hRow + 1) : rows, out = [];
+  body.forEach(function(r){
+    var n = '';
+    if (fIdx >= 0 && sIdx >= 0) n = (r[fIdx] || '') + ' ' + (r[sIdx] || '');
+    else if (nIdx >= 0) { n = r[nIdx] || ''; if ((n.match(/,/g) || []).length === 1) { var q = n.split(','); n = q[1].trim() + ' ' + q[0].trim(); } }
+    else if (hRow < 0) {
+      var txt = r.filter(function(v){ return v && !/^[\d\s\/.:-]+$/.test(v) && v.indexOf('@') < 0; });
+      n = txt.length >= 2 && txt[0].split(' ').length === 1 && txt[1].split(' ').length === 1 ? txt[1] + ' ' + txt[0] : (txt[0] || '');
+      if ((n.match(/,/g) || []).length === 1) { var q2 = n.split(','); n = q2[1].trim() + ' ' + q2[0].trim(); }
+    }
+    n = n.replace(/\s+/g, ' ').trim(); if (n) out.push(n);
+  });
+  return out;
+}
+$('#uploadBtn').onclick = function(){ $('#uploadFile').click(); };
+$('#uploadFile').onchange = function(){
+  var f = this.files[0]; this.value = ''; if (!f) return;
+  var done = function(names){
+    if (!names.length) { alert('No names were found in that file. Try copying the name column and pasting it into the box instead.'); return; }
+    $('#namesIn').value = names.join('\n');
+    $('#namesIn').scrollTop = 0;
+    toast(names.length + ' names found. Check them, then click Add these names.');
+    $('#addNames').classList.add('pri'); $('#addNames').focus();
+  };
+  if (/\.txt$/i.test(f.name)) {
+    f.text().then(function(t){ done(parseNames(t)); });
+  } else {
+    Promise.all([loadXLSX(), f.arrayBuffer()]).then(function(r){
+      var wb = window.XLSX.read(r[1], {type: 'array'}), ws = wb.Sheets[wb.SheetNames[0]];
+      done(namesFromRows(window.XLSX.utils.sheet_to_json(ws, {header: 1, raw: false, defval: ''})));
+    }).catch(function(){ alert('Sorry, that file could not be read. Try saving it as CSV, or copy and paste the names.'); });
+  }
 };
 function surname(n){ var p = n.trim().split(' '); return (p[p.length - 1] + ' ' + n).toLowerCase(); }
 function arrange(order){
@@ -1063,7 +1201,7 @@ var jspdfP = null;
 function loadJsPDF(){
   if (window.jspdf) return Promise.resolve();
   if (!jspdfP) jspdfP = new Promise(function(res, rej){
-    var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    var s = document.createElement('script'); s.src = 'vendor/jspdf.umd.min.js';
     s.onload = res; s.onerror = function(){ jspdfP = null; rej(); }; document.head.appendChild(s);
   });
   return jspdfP;
@@ -1098,11 +1236,43 @@ $('#restoreFile').onchange = function(){
     var d = JSON.parse(t);
     if (!d.rooms || !d.rooms.length || !d.classes) throw new Error('bad');
     if (!confirm('Replace everything on this page with the ' + d.classes.length + ' classes and ' + d.rooms.length + ' rooms in this file?')) return;
-    remember(); state.rooms = d.rooms; state.classes = d.classes;
+    pushHist(); state.rooms = d.rooms; state.classes = d.classes;
     view.classId = d.classes[0] ? d.classes[0].id : null; view.roomId = d.classes[0] ? d.classes[0].roomId : d.rooms[0].id;
     view.mode = view.classId ? 'pupils' : 'layout'; sel.clear(); save(); render(); toast('File opened');
   }).catch(function(){ alert('That file is not a saved seating plan.'); });
 };
+
+$('#expPrint').onclick = function(){
+  document.fonts.ready.then(function(){
+    var pa = $('#printArea'); pa.innerHTML = '';
+    var img = new Image(); img.src = buildCanvas().toDataURL('image/png'); img.alt = '';
+    pa.appendChild(img);
+    img.onload = function(){ window.print(); };
+  });
+};
+$('#helpBtn').onclick = function(){ $('#helpDlg').showModal(); };
+
+/* ---------- privacy controls ---------- */
+(function(){
+  var chk = $('#rememberChk');
+  chk.checked = remember;
+  if (!canStore()) { chk.disabled = true; chk.parentNode.title = 'This browser is blocking storage, so plans cannot be remembered. Use Save to file.'; }
+  chk.onchange = function(){
+    remember = chk.checked;
+    if (remember) { localStorage.removeItem(PREF); writeStore(); toast('Your plans will be remembered on this computer'); }
+    else {
+      try { localStorage.removeItem(KEY); localStorage.setItem(PREF, '0'); } catch (e) {}
+      dirty = true; toast('Nothing will be kept on this computer after you close the page');
+    }
+  };
+  $('#wipeBtn').onclick = function(){
+    if (!confirm('Delete every class, pupil name and room from this browser? This cannot be undone. (Use Save to file first if you want a copy.)')) return;
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    state = seed(); window.__seating.state = state; hist = []; future = []; sel.clear();
+    view.classId = state.classes[0].id; view.roomId = state.rooms[0].id; view.mode = 'layout';
+    dirty = false; save(); render(); toast('All data deleted from this browser');
+  };
+})();
 
 /* ---------- keyboard ---------- */
 document.addEventListener('keydown', function(e){
@@ -1127,6 +1297,7 @@ var rt; window.addEventListener('resize', function(){ clearTimeout(rt); rt = set
 if (document.fonts) document.fonts.ready.then(fitAll);
 
 render();
+try { if (remember && !localStorage.getItem('bsc-seating-seen')) { localStorage.setItem('bsc-seating-seen', '1'); $('#helpDlg').showModal(); } } catch (e) {}
 window.__seating = {state: state, view: view};
 })();
 </script>
