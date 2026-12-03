@@ -165,8 +165,8 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
   <span class="ptitle">Seating plans</span>
   <span style="flex:1"></span>
   <div class="right">
-    <button class="btn sm" id="backupBtn" title="Download all your rooms and classes as a file">Back up</button>
-    <button class="btn sm" id="restoreBtn" title="Load a backup file">Restore</button>
+    <button class="btn sm" id="backupBtn" title="Download your rooms and classes as a file on your computer, so you can open them again later">Save to file</button>
+    <button class="btn sm" id="restoreBtn" title="Open a file you saved earlier">Open file</button>
     <input type="file" id="restoreFile" accept=".json,application/json" hidden>
   </div>
 </header>
@@ -177,7 +177,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
     <ul class="list" id="classList"></ul>
     <div class="sechead"><h2>Classrooms</h2><button class="btn sm" id="addRoom">+ New room</button></div>
     <ul class="list" id="roomList"></ul>
-    <p class="note">Your plans are saved in this browser on this computer only. Nothing is uploaded. Use <b>Back up</b> to move them to another computer.</p>
+    <p class="note"><b>Nothing is saved.</b> Pupil names stay on this page only and are wiped when you close or refresh it. Export your plan as a PDF or PNG before you leave, or use <b>Save to file</b> to keep a copy you can open again later.</p>
   </aside>
 
   <main>
@@ -313,15 +313,8 @@ function seed(){
   return {v: 2, rooms: [r1], classes: [c], last: {classId: c.id, roomId: r1.id}};
 }
 function load(){
-  try {
-    var s = JSON.parse(localStorage.getItem(KEY));
-    if (s && s.rooms && s.rooms.length && s.classes) {
-      var untouched = s.v !== 2 && s.classes.length === 1 && s.classes[0].name === 'My first class' &&
-        !Object.keys(s.classes[0].seats).length && !s.classes[0].unplaced.length &&
-        s.rooms.length === 2 && s.rooms[0].name === 'Room 1 (rows)' && s.rooms[1].name === 'Room 2 (groups)';
-      if (!untouched) return s;
-    }
-  } catch (e) {}
+  /* Nothing is kept between visits. Remove anything an earlier version of this page stored. */
+  try { localStorage.removeItem(KEY); } catch (e) {}
   return seed();
 }
 var state = load();
@@ -351,13 +344,12 @@ function snapshot(){ return JSON.stringify({rooms: state.rooms, classes: state.c
 function remember(snap){
   hist.push(snap || snapshot()); if (hist.length > 80) hist.shift(); future = [];
 }
-function save(){
-  state.last = {classId: view.classId, roomId: view.roomId};
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(function(){
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { toast('Could not save in this browser'); }
-  }, 150);
-}
+function save(){ dirty = true; }
+var dirty = false;
+window.addEventListener('beforeunload', function(e){
+  if (!dirty) return;
+  e.preventDefault(); e.returnValue = '';
+});
 function restoreSnap(s){
   var d = JSON.parse(s); state.rooms = d.rooms; state.classes = d.classes;
   if (view.classId && !cls()) view.classId = null;
@@ -1095,7 +1087,8 @@ $('#expPdf').onclick = function(){
 $('#backupBtn').onclick = function(){
   var data = JSON.stringify({app: 'byte-size-seating', version: 1, saved: new Date().toISOString(), rooms: state.rooms, classes: state.classes}, null, 1);
   var u = URL.createObjectURL(new Blob([data], {type: 'application/json'}));
-  download(u, 'Seating plans backup ' + new Date().toISOString().slice(0, 10) + '.json');
+  download(u, 'Seating plans ' + new Date().toISOString().slice(0, 10) + '.json');
+  dirty = false;
   setTimeout(function(){ URL.revokeObjectURL(u); }, 4000);
 };
 $('#restoreBtn').onclick = function(){ $('#restoreFile').click(); };
@@ -1104,11 +1097,11 @@ $('#restoreFile').onchange = function(){
   f.text().then(function(t){
     var d = JSON.parse(t);
     if (!d.rooms || !d.rooms.length || !d.classes) throw new Error('bad');
-    if (!confirm('Replace everything here with the ' + d.classes.length + ' classes and ' + d.rooms.length + ' rooms in this backup?')) return;
+    if (!confirm('Replace everything on this page with the ' + d.classes.length + ' classes and ' + d.rooms.length + ' rooms in this file?')) return;
     remember(); state.rooms = d.rooms; state.classes = d.classes;
     view.classId = d.classes[0] ? d.classes[0].id : null; view.roomId = d.classes[0] ? d.classes[0].roomId : d.rooms[0].id;
-    view.mode = view.classId ? 'pupils' : 'layout'; sel.clear(); save(); render(); toast('Backup restored');
-  }).catch(function(){ alert('That file is not a seating plan backup.'); });
+    view.mode = view.classId ? 'pupils' : 'layout'; sel.clear(); save(); render(); toast('File opened');
+  }).catch(function(){ alert('That file is not a saved seating plan.'); });
 };
 
 /* ---------- keyboard ---------- */
