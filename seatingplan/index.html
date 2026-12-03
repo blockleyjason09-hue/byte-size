@@ -76,6 +76,17 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .bar .titlein:focus{border-color:var(--pen);outline:none;background:var(--sheet)}
 .bar label{font-size:13px;color:var(--muted)}
 .bar select{border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:var(--sheet)}
+.rtabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rlab{font-size:13px;color:var(--muted);margin-right:2px}
+.rtab{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:20px;background:var(--sheet);overflow:hidden}
+.rtab button{border:0;background:none;padding:6px 12px;font-weight:700}
+.rtab .rx{padding:6px 9px 6px 2px;color:var(--muted);font-weight:400}
+.rtab .rx:hover{color:var(--bad)}
+.rtab.on{background:var(--pen);border-color:var(--pen)}
+.rtab.on button{color:#fff}
+.rtab.on .rx{color:#C7D3F1}
+.rtab:not(.on):hover{border-color:var(--pen)}
+.radd{border:1px dashed var(--pen)!important;color:var(--pen);border-radius:20px!important;padding:6px 10px!important;font-weight:700;cursor:pointer}
 .bar .sp{flex:1}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
 .seg button{border:0;background:var(--sheet);padding:6px 12px}
@@ -247,6 +258,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
     <label class="lab" for="namesIn">…or type or paste names, one per line</label>
     <textarea id="namesIn" rows="5" placeholder="Amelia Jones&#10;Ben Okafor&#10;..."></textarea>
     <button class="btn" id="addNames" style="margin-top:6px;width:100%">Add these names</button>
+    <p class="note" id="roomNote" hidden style="margin-top:10px"></p>
     <h3>Not yet seated <span id="unCount"></span></h3>
     <div id="unplaced"></div>
     <p class="hint">Drag a name onto a desk, or type straight onto a desk. Drag a seated pupil onto another desk to swap, or back here to unseat them.</p>
@@ -257,7 +269,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
       <button class="btn" id="azSur" title="Alphabetical by surname, front to back">A–Z surname</button>
       <button class="btn" id="azFirst" title="Alphabetical by first name, front to back">A–Z first name</button>
       <button class="btn" id="clearSeats" title="Move everyone off the desks into the list">Clear desks</button>
-      <button class="btn" id="clearList" title="Delete everyone in the Not yet seated list">Empty list</button>
+      <button class="btn" id="clearList" title="Remove everyone in the Not yet seated list from this class">Remove unseated</button>
     </div>
    </div>
   </aside>
@@ -318,7 +330,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
       <li><b>Seat your pupils.</b> Upload your class list (Excel or CSV) or paste the names, then drag each name onto a desk, or press <i>Fill empty desks</i>, <i>Shuffle</i> or <i>A–Z</i>. You can also click a desk and type.</li>
       <li><b>Print or download</b> the plan as a PDF or picture. Tick <i>Teacher's view</i> to see it from the front of the room.</li>
     </ol>
-    <p class="hint">Add a class for each group you teach. Classes can share a classroom, so you only set a room out once.</p>
+    <p class="hint">Add a class for each group you teach. Classes can share a classroom, so you only set a room out once. If a class is taught in more than one room, use <i>+ Another classroom</i> next to the class name: each room gets its own plan, and the class list is shared.</p>
     <p class="hint"><b>Privacy:</b> names never leave this computer. Untick <i>Remember my plans</i> on a shared computer.</p>
     <div class="acts"><button class="btn pri" value="ok">Got it</button></div>
   </form>
@@ -362,7 +374,7 @@ function template(kind){
 function makeRoom(name, kind){ return {id: uid(), name: name, w: 1000, h: 700, items: template(kind)}; }
 function seed(){
   var r1 = makeRoom('My classroom', 'empty');
-  var c = {id: uid(), name: 'My first class', roomId: r1.id, seats: {}, unplaced: []};
+  var c = newClass('My first class', r1.id);
   return {v: 2, rooms: [r1], classes: [c], last: {classId: c.id, roomId: r1.id}};
 }
 var PREF = 'bsc-seating-remember';
@@ -377,7 +389,55 @@ function load(){
   }
   return seed();
 }
-var state = load();
+function newClass(name, rid){ var c = {id: uid(), name: name, pupils: [], roomIds: [rid], roomId: rid, plans: {}}; c.plans[rid] = {}; return c; }
+/* A class has one pupil list and a separate seating plan for each of its classrooms. */
+function migrate(st){
+  var ids = {}; st.rooms.forEach(function(r){ ids[r.id] = 1; });
+  st.classes.forEach(function(c){
+    if (!c.plans) {
+      var seats = c.seats || {};
+      c.pupils = Object.keys(seats).map(function(k){ return seats[k]; }).concat(c.unplaced || []);
+      c.roomIds = [c.roomId]; c.plans = {}; c.plans[c.roomId] = seats;
+      delete c.seats; delete c.unplaced;
+    }
+    c.pupils = c.pupils || [];
+    c.roomIds = (c.roomIds || []).filter(function(r){ return ids[r]; });
+    if (!c.roomIds.length) c.roomIds = [st.rooms[0].id];
+    if (c.roomIds.indexOf(c.roomId) < 0) c.roomId = c.roomIds[0];
+    c.roomIds.forEach(function(r){ if (!c.plans[r]) c.plans[r] = {}; });
+  });
+  return st;
+}
+function S(c, rid){ rid = rid || c.roomId; if (!c.plans[rid]) c.plans[rid] = {}; return c.plans[rid]; }
+/* pupils without a desk in the class's current room, in class-list order */
+function U(c, rid){
+  var plan = S(c, rid), left = {}, out = [];
+  var deskIds = {}; desks(room(rid || c.roomId)).forEach(function(d){ deskIds[d.id] = 1; });
+  Object.keys(plan).forEach(function(k){ if (deskIds[k]) { var n = plan[k]; left[n] = (left[n] || 0) + 1; } });
+  c.pupils.forEach(function(n){ if (left[n]) left[n]--; else out.push(n); });
+  return out;
+}
+function count(arr, v){ return arr.filter(function(x){ return x === v; }).length; }
+function removePupil(c, name){
+  var i = c.pupils.indexOf(name); if (i < 0) return;
+  c.pupils.splice(i, 1);
+  var left = count(c.pupils, name);
+  c.roomIds.forEach(function(rid){
+    var plan = S(c, rid), keys = Object.keys(plan).filter(function(k){ return plan[k] === name; });
+    while (keys.length > left) delete plan[keys.pop()];
+  });
+}
+function renamePupil(c, from, to){
+  var i = c.pupils.indexOf(from); if (i < 0) { c.pupils.push(to); return; }
+  c.pupils[i] = to;
+  c.roomIds.forEach(function(rid){
+    if (rid === c.roomId) return;
+    var plan = S(c, rid);
+    for (var k in plan) if (plan[k] === from) { plan[k] = to; break; }
+  });
+}
+function usesRoom(c, rid){ return c.roomIds.indexOf(rid) > -1; }
+var state = migrate(load());
 var view = {classId: null, roomId: null, mode: 'pupils'};
 (function(){
   var l = state.last || {};
@@ -446,9 +506,9 @@ function render(){ renderLists(); renderBar(); renderSteps(); renderTools(); ren
 function renderLists(){
   var cl = $('#classList'); cl.innerHTML = '';
   state.classes.forEach(function(c){
-    var r = room(c.roomId), n = Object.keys(c.seats).length + c.unplaced.length;
+    var n = c.pupils.length, rn = c.roomIds.map(function(id){ var r = room(id); return r ? r.name : '?'; }).join(', ');
     var li = document.createElement('li'); if (c.id === view.classId) li.className = 'active';
-    li.innerHTML = '<button class="pick"><b>' + esc(c.name) + '</b><small>' + esc(r ? r.name : '?') + ' · ' + n + ' pupil' + (n === 1 ? '' : 's') + '</small></button>' +
+    li.innerHTML = '<button class="pick"><b>' + esc(c.name) + '</b><small>' + esc(rn) + ' · ' + n + ' pupil' + (n === 1 ? '' : 's') + '</small></button>' +
       '<button class="ic dup" title="Duplicate class">⧉</button><button class="ic del" title="Delete class">✕</button>';
     li.querySelector('.pick').onclick = function(){ selectClass(c.id); };
     li.querySelector('.dup').onclick = function(){ dupClass(c.id); };
@@ -458,7 +518,7 @@ function renderLists(){
   if (!state.classes.length) cl.innerHTML = '<li><span class="hint" style="padding:6px 8px">No classes yet.</span></li>';
   var rl = $('#roomList'); rl.innerHTML = '';
   state.rooms.forEach(function(r){
-    var used = state.classes.filter(function(c){ return c.roomId === r.id; }).length;
+    var used = state.classes.filter(function(c){ return usesRoom(c, r.id); }).length;
     var li = document.createElement('li'); if (!view.classId && r.id === view.roomId) li.className = 'active';
     li.innerHTML = '<button class="pick"><b>' + esc(r.name) + '</b><small>' + desks(r).length + ' desks · ' + used + ' class' + (used === 1 ? '' : 'es') + '</small></button>' +
       '<button class="ic dup" title="Duplicate room">⧉</button><button class="ic del" title="Delete room">✕</button>';
@@ -488,11 +548,34 @@ function renderBar(){
   ti.onkeydown = function(e){ if (e.key === 'Enter') ti.blur(); };
   bar.appendChild(ti);
   if (c) {
-    var lab = document.createElement('label'); lab.textContent = 'Classroom'; lab.htmlFor = 'roomSel';
-    var s = document.createElement('select'); s.id = 'roomSel';
-    state.rooms.forEach(function(rr){ var o = document.createElement('option'); o.value = rr.id; o.textContent = rr.name; if (rr.id === c.roomId) o.selected = true; s.appendChild(o); });
-    s.onchange = function(){ moveClassToRoom(c, s.value); };
-    bar.appendChild(lab); bar.appendChild(s);
+    var tabs = document.createElement('div'); tabs.className = 'rtabs';
+    var lab = document.createElement('span'); lab.className = 'rlab'; lab.textContent = c.roomIds.length > 1 ? 'Classrooms' : 'Classroom';
+    tabs.appendChild(lab);
+    c.roomIds.forEach(function(rid){
+      var rr = room(rid); if (!rr) return;
+      var tab = document.createElement('span'); tab.className = 'rtab' + (rid === c.roomId ? ' on' : '');
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = rr.name;
+      b.title = rid === c.roomId ? 'Showing the plan for ' + rr.name : 'Show the plan for ' + rr.name;
+      b.onclick = function(){ switchClassRoom(c, rid); };
+      tab.appendChild(b);
+      if (c.roomIds.length > 1) {
+        var x = document.createElement('button'); x.type = 'button'; x.className = 'rx'; x.textContent = '×';
+        x.title = 'Stop using ' + rr.name + ' for this class'; x.onclick = function(){ removeRoomFromClass(c, rid); };
+        tab.appendChild(x);
+      }
+      tabs.appendChild(tab);
+    });
+    var add = document.createElement('select'); add.className = 'radd'; add.title = 'This class also has lessons in another classroom';
+    add.innerHTML = '<option value="">+ Another classroom…</option>';
+    state.rooms.forEach(function(rr){ if (!usesRoom(c, rr.id)) { var o = document.createElement('option'); o.value = rr.id; o.textContent = rr.name; add.appendChild(o); } });
+    var nw = document.createElement('option'); nw.value = '__new'; nw.textContent = 'A new classroom…'; add.appendChild(nw);
+    add.onchange = function(){
+      var v = add.value; add.value = '';
+      if (v === '__new') { pendingClass = c.id; $('#roomName').value = ''; $('#roomDlg').showModal(); }
+      else if (v) addRoomToClass(c, v);
+    };
+    tabs.appendChild(add);
+    bar.appendChild(tabs);
   } else {
     var info = document.createElement('span'); info.className = 'hint'; info.style.margin = '0';
     info.textContent = 'Setting out this classroom. Pick a class on the left to seat pupils.';
@@ -500,18 +583,17 @@ function renderBar(){
   }
   var sp = document.createElement('span'); sp.className = 'sp'; bar.appendChild(sp);
   if (c) {
-    var hintr = document.createElement('span'); hintr.className = 'hint'; hintr.style.margin = '0';
-    hintr.textContent = 'Click the class name to rename it'; bar.appendChild(hintr);
+
   }
 }
 
 function renderSteps(){
   var el = $('#steps'), c = cls();
   el.hidden = !c; if (!c) return;
-  var ds = desks(), seated = ds.filter(function(d){ return c.seats[d.id]; }).length;
+  var ds = desks(), seated = ds.filter(function(d){ return S(c)[d.id]; }).length, waiting = U(c).length;
   var steps = [
     {n: 1, t: 'Set out the room', s: ds.length ? ds.length + ' desks' : 'Drag in desks', m: 'layout', done: ds.length > 0},
-    {n: 2, t: 'Seat your pupils', s: seated ? seated + ' seated' + (c.unplaced.length ? ', ' + c.unplaced.length + ' waiting' : '') : 'Upload or type names', m: 'pupils', done: seated > 0 && !c.unplaced.length},
+    {n: 2, t: 'Seat your pupils', s: seated ? seated + ' seated' + (waiting ? ', ' + waiting + ' waiting' : '') : 'Upload or type names', m: 'pupils', done: seated > 0 && !waiting},
     {n: 3, t: 'Print or download', s: 'PDF, picture or print', m: 'export', done: false}
   ];
   el.innerHTML = '';
@@ -551,7 +633,7 @@ function renderTools(){
     wi.onchange = setSize; hi.onchange = setSize;
     sz.appendChild(wi); sz.appendChild(document.createTextNode(' × ')); sz.appendChild(hi);
     t.appendChild(sz);
-    var users = state.classes.filter(function(c){ return c.roomId === r.id; });
+    var users = state.classes.filter(function(c){ return usesRoom(c, r.id); });
     if (users.length > 1) {
       var w = document.createElement('span'); w.className = 'warn';
       w.textContent = '  Changes apply to all ' + users.length + ' classes in this room.';
@@ -587,7 +669,7 @@ function renderStage(){
         var nm = document.createElement('div'); nm.className = 'nm';
         nm.contentEditable = 'true'; nm.spellcheck = false;
         nm.setAttribute('role', 'textbox'); nm.setAttribute('aria-label', 'Desk ' + num[it.id]);
-        nm.dataset.ph = num[it.id]; nm.textContent = c.seats[it.id] || '';
+        nm.dataset.ph = num[it.id]; nm.textContent = S(c)[it.id] || '';
         bindName(nm, it); el.appendChild(nm);
       } else {
         var s = document.createElement('span'); s.className = 'num'; s.textContent = num[it.id]; el.appendChild(s);
@@ -631,26 +713,28 @@ function renderPanel(){
   if (lay) { var n = sel.size; ['#pDup', '#pRot', '#pDel'].forEach(function(q){ $(q).disabled = !n; }); $('#pClear').disabled = !room().items.length; return; }
   if (!c) return;
   renderCount();
-  var u = $('#unplaced'); u.innerHTML = '';
-  if (!c.unplaced.length) { u.innerHTML = '<span class="empty">Everyone has a seat.</span>'; }
-  c.unplaced.forEach(function(name, i){
+  var u = $('#unplaced'), un = U(c); u.innerHTML = '';
+  if (!un.length) { u.innerHTML = '<span class="empty">' + (c.pupils.length ? 'Everyone has a seat.' : 'No pupils yet. Upload or type your class list above.') + '</span>'; }
+  un.forEach(function(name, i){
     var ch = document.createElement('span'); ch.className = 'chip'; ch.dataset.i = i;
     ch.appendChild(document.createTextNode(name));
-    var x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.title = 'Remove ' + name; x.setAttribute('aria-label', 'Remove ' + name);
-    x.onclick = function(e){ e.stopPropagation(); var s = snapshot(); c.unplaced.splice(i, 1); commit(s); renderPanel(); renderLists(); };
+    var x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.title = 'Remove ' + name + ' from this class'; x.setAttribute('aria-label', 'Remove ' + name);
+    x.onclick = function(e){ e.stopPropagation(); var s = snapshot(); removePupil(c, name); commit(s); render(); toast(name + ' removed from the class. Undo is in the toolbar.'); };
     x.onpointerdown = function(e){ e.stopPropagation(); };
     ch.appendChild(x);
     ch.onpointerdown = function(e){ if (e.button === 0) startDrag(e, {from: 'list', i: i, name: name}, null); };
     u.appendChild(ch);
   });
-  $('#unCount').textContent = c.unplaced.length ? '(' + c.unplaced.length + ')' : '';
+  $('#unCount').textContent = un.length ? '(' + un.length + ')' : '';
+  $('#roomNote').hidden = c.roomIds.length < 2;
+  $('#roomNote').textContent = 'This class has a separate plan for each classroom. The class list is shared, so names you add or remove change every room.';
 }
 function renderCount(){
   var c = cls(); if (!c) return;
   renderSteps();
-  var nd = desks().length, seated = desks().filter(function(d){ return c.seats[d.id]; }).length;
-  $('#count').innerHTML = '<b>' + seated + '</b> seated · <b>' + c.unplaced.length + '</b> waiting · ' + nd + ' desks' +
-    (seated + c.unplaced.length > nd ? '<br><span style="color:var(--bad)">More pupils than desks.</span>' : '');
+  var nd = desks().length, seated = desks().filter(function(d){ return S(c)[d.id]; }).length, w = U(c).length;
+  $('#count').innerHTML = '<b>' + c.pupils.length + '</b> pupils · <b>' + seated + '</b> seated · <b>' + w + '</b> waiting · ' + nd + ' desks in ' + esc(room().name) +
+    (seated + w > nd ? '<br><span style="color:var(--bad)">More pupils than desks.</span>' : '');
 }
 
 /* ---------- name & label editing ---------- */
@@ -669,12 +753,20 @@ function bindName(el, it){
   el.addEventListener('focus', function(){ before = snapshot(); orig = el.textContent; });
   el.addEventListener('input', function(){
     var c = cls(), v = el.textContent.replace(/\s+/g, ' ');
-    if (v.trim()) c.seats[it.id] = v.trim(); else delete c.seats[it.id];
+    if (v.trim()) S(c)[it.id] = v.trim(); else delete S(c)[it.id];
     fitText(el); renderCount();
   });
   el.addEventListener('blur', function(){
-    if (el.textContent.trim() !== orig.trim()) { commit(before); renderLists(); renderTools(); }
-    if (!el.textContent.trim()) el.textContent = '';
+    var c = cls(), now = el.textContent.replace(/\s+/g, ' ').trim(), was = orig.replace(/\s+/g, ' ').trim();
+    if (now !== was) {
+      if (was && now) renamePupil(c, was, now);
+      else if (now) {
+        var plan = S(c), seatedN = Object.keys(plan).filter(function(k){ return plan[k] === now; }).length;
+        if (count(c.pupils, now) < seatedN) c.pupils.push(now);
+      }
+      commit(before); renderLists(); renderTools(); renderPanel();
+    }
+    if (!now) el.textContent = '';
   });
   el.addEventListener('paste', plainPaste);
   el.addEventListener('keydown', function(e){
@@ -730,7 +822,7 @@ stage.addEventListener('pointerdown', function(e){
     if (!el) return;
     var it = item(el.dataset.id); if (!it || it.k !== 'desk') return;
     e.preventDefault();
-    var c = cls(), name = c.seats[it.id] || '';
+    var c = cls(), name = S(c)[it.id] || '';
     startDrag(e, {from: 'seat', id: it.id, name: name}, el.querySelector('.nm'));
   }
 });
@@ -810,18 +902,14 @@ function drop(src, t){
   var c = cls(), snap = snapshot();
   if (t.id === 'unplaced') {
     if (src.from !== 'seat') return;
-    c.unplaced.push(c.seats[src.id]); delete c.seats[src.id];
+    delete S(c)[src.id];
   } else {
-    var tid = t.dataset.id, existing = c.seats[tid];
+    var plan = S(c), tid = t.dataset.id, existing = plan[tid];
     if (src.from === 'seat') {
       if (tid === src.id) return;
-      if (existing) c.seats[src.id] = existing; else delete c.seats[src.id];
-      c.seats[tid] = src.name;
-    } else {
-      c.unplaced.splice(src.i, 1);
-      c.seats[tid] = src.name;
-      if (existing) c.unplaced.push(existing);
+      if (existing) plan[src.id] = existing; else delete plan[src.id];
     }
+    plan[tid] = src.name;
   }
   commit(snap); render();
 }
@@ -873,8 +961,8 @@ function delSel(){
   if (!sel.size) return;
   var r = room(), snap = snapshot();
   state.classes.forEach(function(c){
-    if (c.roomId !== r.id) return;
-    sel.forEach(function(id){ if (c.seats[id]) { c.unplaced.push(c.seats[id]); delete c.seats[id]; } });
+    if (!usesRoom(c, r.id)) return;
+    sel.forEach(function(id){ delete S(c, r.id)[id]; });
   });
   r.items = r.items.filter(function(i){ return !sel.has(i.id); });
   sel.clear(); commit(snap); render();
@@ -966,18 +1054,29 @@ $('#pClear').onclick = function(){
 function selectClass(id){ var c = cls(id); view.classId = id; view.roomId = c.roomId; view.mode = desks(room(c.roomId)).length ? 'pupils' : 'layout'; sel.clear(); save(); render(); }
 function selectRoom(id){ view.classId = null; view.roomId = id; view.mode = 'layout'; sel.clear(); save(); render(); }
 function setMode(m){ view.mode = m; sel.clear(); render(); }
-function moveClassToRoom(c, rid){
-  var snap = snapshot(), old = room(c.roomId), names = [];
-  if (old) desks(old).forEach(function(d){ if (c.seats[d.id]) names.push(c.seats[d.id]); });
-  c.roomId = rid; c.seats = {};
-  var nd = desks(room(rid));
-  names.forEach(function(n, i){ if (nd[i]) c.seats[nd[i].id] = n; else c.unplaced.push(n); });
-  view.roomId = rid; commit(snap); render();
-  toast('Pupils moved across in the same order');
+var pendingClass = null;
+function orderedNames(c){ var plan = S(c), out = []; desks().forEach(function(d){ if (plan[d.id]) out.push(plan[d.id]); }); return out; }
+function placeInOrder(c, rid, names){
+  var plan = {}, nd = desks(room(rid)); names.forEach(function(n, i){ if (nd[i]) plan[nd[i].id] = n; }); c.plans[rid] = plan;
+}
+function switchClassRoom(c, rid){ c.roomId = rid; view.roomId = rid; sel.clear(); view.mode = desks(room(rid)).length ? (view.mode === 'layout' ? 'layout' : 'pupils') : 'layout'; save(); render(); }
+function addRoomToClass(c, rid){
+  var snap = snapshot(), names = orderedNames(c);
+  c.roomIds.push(rid); placeInOrder(c, rid, names);
+  c.roomId = rid; view.roomId = rid; view.mode = desks(room(rid)).length ? 'pupils' : 'layout';
+  commit(snap); render();
+  toast(desks(room(rid)).length ? 'Added ' + room(rid).name + '. Pupils copied across in the same order; rearrange them as you like.' : 'Added ' + room(rid).name + '. Set out its desks, then seat your pupils.');
+}
+function removeRoomFromClass(c, rid){
+  if (!confirm('Stop using ' + room(rid).name + ' for ' + c.name + '? The seating plan for that room will be deleted. (The class list is kept.)')) return;
+  var snap = snapshot();
+  c.roomIds = c.roomIds.filter(function(r){ return r !== rid; }); delete c.plans[rid];
+  if (c.roomId === rid) { c.roomId = c.roomIds[0]; view.roomId = c.roomId; }
+  commit(snap); render();
 }
 $('#addClass').onclick = function(){
   var snap = snapshot();
-  var c = {id: uid(), name: 'New class', roomId: (room() || state.rooms[0]).id, seats: {}, unplaced: []};
+  var c = newClass('New class', (room() || state.rooms[0]).id);
   state.classes.push(c); commit(snap); selectClass(c.id);
   var t = $('#titleIn'); t.focus(); t.select();
 };
@@ -994,11 +1093,18 @@ function delClass(id){
   commit(snap); render(); toast('Class deleted. Undo is in the toolbar.');
 }
 $('#addRoom').onclick = function(){ $('#roomName').value = ''; $('#roomDlg').showModal(); };
+$('#roomDlg').addEventListener('close', function(){ if ($('#roomDlg').returnValue === 'cancel') pendingClass = null; });
 $('#roomForm').addEventListener('submit', function(){
   if ($('#roomDlg').returnValue === 'cancel') return;
   var snap = snapshot(), kind = (document.querySelector('input[name=tpl]:checked') || {}).value || 'empty';
   var r = makeRoom($('#roomName').value.trim() || 'New room', kind);
-  state.rooms.push(r); commit(snap); selectRoom(r.id);
+  state.rooms.push(r);
+  var pc = pendingClass && cls(pendingClass); pendingClass = null;
+  if (pc) {
+    var names = orderedNames(pc); pc.roomIds.push(r.id); placeInOrder(pc, r.id, names);
+    pc.roomId = r.id; view.classId = pc.id; view.roomId = r.id; view.mode = 'layout'; sel.clear();
+    commit(snap); render(); toast('Set out the desks for ' + r.name + ', then seat your pupils');
+  } else { commit(snap); selectRoom(r.id); }
 });
 function dupRoom(id){
   var snap = snapshot(), r = clone(room(id)); r.id = uid(); r.name = r.name + ' (copy)';
@@ -1008,10 +1114,12 @@ function dupRoom(id){
 function delRoom(id){
   var r = room(id);
   if (state.rooms.length === 1) { alert('You need at least one classroom.'); return; }
-  var users = state.classes.filter(function(c){ return c.roomId === id; });
-  if (users.length) { alert('"' + r.name + '" is used by: ' + users.map(function(c){ return c.name; }).join(', ') + '.\n\nMove those classes to another room first.'); return; }
-  if (!confirm('Delete the classroom "' + r.name + '"?')) return;
+  var users = state.classes.filter(function(c){ return usesRoom(c, id); });
+  var only = users.filter(function(c){ return c.roomIds.length === 1; });
+  if (only.length) { alert('"' + r.name + '" is the only classroom for: ' + only.map(function(c){ return c.name; }).join(', ') + '.\n\nGive those classes another room first.'); return; }
+  if (!confirm('Delete the classroom "' + r.name + '"?' + (users.length ? '\n\nIt will be removed from: ' + users.map(function(c){ return c.name; }).join(', ') + ', along with their plans for this room.' : ''))) return;
   var snap = snapshot();
+  users.forEach(function(c){ c.roomIds = c.roomIds.filter(function(x){ return x !== id; }); delete c.plans[id]; if (c.roomId === id) c.roomId = c.roomIds[0]; });
   state.rooms = state.rooms.filter(function(x){ return x.id !== id; });
   if (view.roomId === id) { if (view.classId) view.roomId = cls().roomId; else view.roomId = state.rooms[0].id; }
   commit(snap); render();
@@ -1034,7 +1142,7 @@ $('#addNames').onclick = function(){
   var c = cls(), names = parseNames($('#namesIn').value);
   if (!names.length) { $('#namesIn').focus(); return; }
   var snap = snapshot();
-  c.unplaced = c.unplaced.concat(names); $('#namesIn').value = ''; $('#addNames').classList.remove('pri');
+  c.pupils = c.pupils.concat(names); $('#namesIn').value = ''; $('#addNames').classList.remove('pri');
   commit(snap); render(); toast(names.length + ' name' + (names.length === 1 ? '' : 's') + ' added');
 };
 var xlsxP = null;
@@ -1096,13 +1204,12 @@ $('#uploadFile').onchange = function(){
 function surname(n){ var p = n.trim().split(' '); return (p[p.length - 1] + ' ' + n).toLowerCase(); }
 function arrange(order){
   var c = cls(), ds = desks(), snap = snapshot();
-  var names = ds.map(function(d){ return c.seats[d.id]; }).filter(Boolean).concat(c.unplaced);
+  var names = c.pupils.slice();
   if (!names.length) { toast('Add some pupils first'); return; }
   if (order === 'shuffle') for (var i = names.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = names[i]; names[i] = names[j]; names[j] = t; }
   else if (order === 'sur') names.sort(function(a, b){ return surname(a).localeCompare(surname(b)); });
   else if (order === 'first') names.sort(function(a, b){ return a.toLowerCase().localeCompare(b.toLowerCase()); });
-  c.seats = {}; c.unplaced = [];
-  names.forEach(function(n, k){ if (ds[k]) c.seats[ds[k].id] = n; else c.unplaced.push(n); });
+  var plan = {}; names.forEach(function(n, k){ if (ds[k]) plan[ds[k].id] = n; }); c.plans[c.roomId] = plan;
   commit(snap); render();
 }
 $('#shuffle').onclick = function(){ arrange('shuffle'); };
@@ -1110,18 +1217,19 @@ $('#azSur').onclick = function(){ arrange('sur'); };
 $('#azFirst').onclick = function(){ arrange('first'); };
 $('#seatAll').onclick = function(){
   var c = cls(), snap = snapshot(), n = 0;
-  desks().forEach(function(d){ if (!c.seats[d.id] && c.unplaced.length) { c.seats[d.id] = c.unplaced.shift(); n++; } });
-  if (!n) { toast(c.unplaced.length ? 'No empty desks left' : 'Nobody is waiting for a seat'); return; }
+  var un = U(c), plan = S(c);
+  desks().forEach(function(d){ if (!plan[d.id] && un.length) { plan[d.id] = un.shift(); n++; } });
+  if (!n) { toast(U(c).length ? 'No empty desks left' : 'Nobody is waiting for a seat'); return; }
   commit(snap); render();
 };
 $('#clearSeats').onclick = function(){
   var c = cls(), snap = snapshot();
-  desks().forEach(function(d){ if (c.seats[d.id]) c.unplaced.push(c.seats[d.id]); });
-  c.seats = {}; commit(snap); render();
+  c.plans[c.roomId] = {}; commit(snap); render();
 };
 $('#clearList').onclick = function(){
-  var c = cls(); if (!c.unplaced.length) return;
-  var snap = snapshot(); c.unplaced = []; commit(snap); render(); toast('List emptied. Undo is in the toolbar.');
+  var c = cls(), un = U(c); if (!un.length) return;
+  if (!confirm('Remove the ' + un.length + ' unseated pupil' + (un.length === 1 ? '' : 's') + ' from ' + c.name + '?' + (c.roomIds.length > 1 ? ' They will be removed from every classroom.' : ''))) return;
+  var snap = snapshot(); un.forEach(function(n){ removePupil(c, n); }); commit(snap); render();
 };
 
 /* ---------- export ---------- */
@@ -1175,7 +1283,7 @@ function buildCanvas(){
     rr(ctx, X + 2, Y + 2, w - 4, h - 4, 10);
     if (it.k === 'desk') {
       ctx.fillStyle = '#fff'; ctx.fill(); ctx.setLineDash([]); ctx.lineWidth = 4; ctx.strokeStyle = '#1D2B53'; ctx.stroke();
-      var n = c.seats[it.id];
+      var n = S(c)[it.id];
       if (n) { ctx.fillStyle = '#1D2B53'; drawFit(ctx, n, X + w / 2, Y + h / 2, w - 18, h - 14, 30, '700', FONT_B); }
       else if (nums) { ctx.fillStyle = '#B5BDCC'; ctx.font = '400 24px ' + FONT_B; ctx.fillText(String(num[it.id]), X + w / 2, Y + h / 2); }
     } else if (it.k === 'teacher') {
@@ -1239,7 +1347,7 @@ $('#restoreFile').onchange = function(){
     var d = JSON.parse(t);
     if (!d.rooms || !d.rooms.length || !d.classes) throw new Error('bad');
     if (!confirm('Replace everything on this page with the ' + d.classes.length + ' classes and ' + d.rooms.length + ' rooms in this file?')) return;
-    pushHist(); state.rooms = d.rooms; state.classes = d.classes;
+    migrate(d); pushHist(); state.rooms = d.rooms; state.classes = d.classes;
     view.classId = d.classes[0] ? d.classes[0].id : null; view.roomId = d.classes[0] ? d.classes[0].roomId : d.rooms[0].id;
     view.mode = view.classId ? 'pupils' : 'layout'; sel.clear(); save(); render(); toast('File opened');
   }).catch(function(){ alert('That file is not a saved seating plan.'); });
